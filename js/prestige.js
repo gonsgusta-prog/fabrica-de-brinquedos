@@ -73,6 +73,30 @@
       describe: function (level) {
         return level === 0 ? 'nenhum ajudante inicial.' : 'cada temporada começa com ' + (5 * level) + ' Ajudantes Duende.';
       }
+    },
+    {
+      id: 'chest-luck', name: 'Sorte de Natal',
+      description: 'A sorte natalina aumenta a chance de encontrar uma Estrela rara nos presentes-surpresa.',
+      effectKey: 'chestLuck', perLevel: 0.02, baseCost: 2, costGrowth: 1.8, maxLevel: 5,
+      describe: function (level) {
+        return level === 0 ? 'nenhum bônus de sorte nos presentes-surpresa.' : '+' + percent(0.02 * level) + '% de chance de Estrela rara nos presentes-surpresa.';
+      }
+    },
+    {
+      id: 'bigger-surprises', name: 'Presentes Recheados',
+      description: 'Pacotes de Presentes mais generosos chegam dentro dos presentes-surpresa.',
+      effectKey: 'chestGiftMultiplier', perLevel: 0.2, baseCost: 2, costGrowth: 1.7, maxLevel: 5,
+      describe: function (level) {
+        return level === 0 ? 'nenhum bônus nos Pacotes de Presentes.' : '+' + percent(0.2 * level) + '% de presentes nos Pacotes de Presentes.';
+      }
+    },
+    {
+      id: 'quick-start', name: 'Começo Rápido',
+      description: 'A próxima temporada começa com presentes guardados para acelerar a retomada.',
+      effectKey: 'startingGifts', perLevel: 1000, baseCost: 3, costGrowth: 1.9, maxLevel: 5,
+      describe: function (level) {
+        return level === 0 ? 'nenhum presente inicial.' : 'cada nova temporada começa com ' + (1000 * level) + ' presentes.';
+      }
     }
   ];
 
@@ -82,7 +106,10 @@
 
   // Combines the levels of every permanent upgrade into plain numbers the game can use.
   TF.getPrestigeEffects = function (levels) {
-    const effects = { costMultiplier: 1, clickMultiplier: 1, autoMultiplier: 1, offlineEfficiency: 1, offlineCapSeconds: 7200, startingHelpers: 0 };
+    const effects = {
+      costMultiplier: 1, clickMultiplier: 1, autoMultiplier: 1, offlineEfficiency: 1,
+      offlineCapSeconds: 7200, startingHelpers: 0, chestLuck: 0, chestGiftMultiplier: 1, startingGifts: 0
+    };
     TF.PRESTIGE_UPGRADES.forEach(function (upgrade) {
       const raw = levels && levels[upgrade.id];
       const level = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), upgrade.maxLevel) : 0;

@@ -518,14 +518,15 @@
 
   function rollChestReward(milestoneIndex) {
     const index = Math.max(0, Math.min(MILESTONES.length - 1, milestoneIndex || 0));
-    const starChance = Math.min(0.25, 0.05 + index * 0.03);
+    const effects = getEffects();
+    const starChance = Math.min(0.35, Math.min(0.25, 0.05 + index * 0.03) + effects.chestLuck);
     const roll = Math.random();
     if (roll < starChance) return { type: 'star', amount: 1, rare: true };
     const bonus = 0.10 + Math.min(0.15, Math.floor(index / 2) * 0.05);
     if (roll < starChance + 0.50) {
       return {
         type: 'gifts',
-        amount: Math.max(10, Math.round(MILESTONES[index] * (0.20 + Math.random() * 0.25))),
+        amount: Math.max(10, Math.round(MILESTONES[index] * (0.20 + Math.random() * 0.25) * effects.chestGiftMultiplier)),
         rare: false
       };
     }
@@ -712,6 +713,7 @@
     state.seasonClickBonus = 0;
     state.seasonAutoBonus = 0;
     state.owned[PRESTIGE.startingHelperId] = getEffects().startingHelpers;
+    state.gifts = getEffects().startingGifts;
     resetViewCaches();
     checkProgress(true);
   }
