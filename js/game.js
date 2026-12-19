@@ -39,7 +39,8 @@
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, milestoneIndex: 0,
       muted: false, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
       // Prestige data. These survive a new season.
-      stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false
+      stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
+      pendingChests: 0, chestMilestones: [], seasonClickBonus: 0, seasonAutoBonus: 0
     };
   }
 
@@ -118,14 +119,14 @@
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getEffects().clickMultiplier;
+    return base * getStarMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus);
   }
 
   function getRate() {
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 0);
-    return base * getStarMultiplier() * getEffects().autoMultiplier;
+    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus);
   }
 
   function costOf(upgrade, effects) {
@@ -216,6 +217,13 @@
       next.starsEarned = Math.max(safeInt(data.starsEarned, 0), next.stars);
       next.christmases = safeInt(data.christmases, 0);
       next.prestigeAnnounced = data.prestigeAnnounced === true;
+      const savedChestMilestones = Array.isArray(data.chestMilestones) ? data.chestMilestones : [];
+      next.chestMilestones = savedChestMilestones
+        .map(function (value) { return safeInt(value, -1); })
+        .filter(function (value) { return value >= 0 && value < MILESTONES.length; });
+      next.pendingChests = Math.min(safeInt(data.pendingChests, 0), next.chestMilestones.length);
+      next.seasonClickBonus = safe(data.seasonClickBonus, 0);
+      next.seasonAutoBonus = safe(data.seasonAutoBonus, 0);
       PRESTIGE_UPGRADES.forEach(function (upgrade) {
         next.prestigeUpgrades[upgrade.id] = Math.min(upgrade.maxLevel, safeInt(data.prestigeUpgrades && data.prestigeUpgrades[upgrade.id], 0));
       });
@@ -393,12 +401,97 @@
     if (unlockedAny && !silent) audio.playUnlock();
     let reached = false;
     while (state.milestoneIndex < MILESTONES.length && state.total >= MILESTONES[state.milestoneIndex]) {
-      if (!silent) announce('Marco alcançado: ' + formatNumber(MILESTONES[state.milestoneIndex], true) + ' presentes embrulhados.');
+      const milestoneIndex = state.milestoneIndex;
+      state.pendingChests += 1;
+      state.chestMilestones.push(milestoneIndex);
       state.milestoneIndex += 1;
       reached = true;
+      if (!silent) announce('Marco alcançado: ' + formatNumber(MILESTONES[milestoneIndex], true) +
+        ' presentes embrulhados. Um presente-surpresa chegou! Toque para abrir.');
     }
+    renderChestAlert();
+    if (reached && !silent && !els.prestigeDialog.open && !els.chestDialog.open) els.chestAlertButton.focus();
     if (reached && !silent) audio.playMilestone();
     if (!silent) checkPrestigeUnlock();
+  }
+
+  function rollChestReward(milestoneIndex) {
+    const index = Math.max(0, Math.min(MILESTONES.length - 1, milestoneIndex || 0));
+    const starChance = Math.min(0.25, 0.05 + index * 0.03);
+    const roll = Math.random();
+    if (roll < starChance) return { type: 'star', amount: 1, rare: true };
+    const bonus = 0.10 + Math.min(0.15, Math.floor(index / 2) * 0.05);
+    if (roll < starChance + 0.50) {
+      return {
+        type: 'gifts',
+        amount: Math.max(10, Math.round(MILESTONES[index] * (0.20 + Math.random() * 0.25))),
+        rare: false
+      };
+    }
+    if (roll < starChance + 0.75) return { type: 'click', amount: bonus, rare: false };
+    return { type: 'auto', amount: bonus, rare: false };
+  }
+
+  function rewardText(reward) {
+    if (reward.type === 'star') return 'Estrela de Natal rara! +1 Estrela de Natal.';
+    if (reward.type === 'gifts') return 'Pacote de Presentes: +' + formatNumber(reward.amount) + ' presentes.';
+    if (reward.type === 'click') return 'Bônus de Clique da Temporada: +' + formatNumber(reward.amount * 100) + '% por clique.';
+    return 'Bônus de Produção da Temporada: +' + formatNumber(reward.amount * 100) + '% na produção automática.';
+  }
+
+  function renderChestAlert() {
+    if (!els.chestAlertButton) return;
+    const count = state.pendingChests;
+    els.chestAlertButton.hidden = count <= 0;
+    if (count > 1) {
+      els.chestAlertButton.textContent = 'Presentes-surpresa disponíveis (' + formatNumber(count) + ')! Toque para abrir';
+    } else {
+      els.chestAlertButton.textContent = 'Presente-surpresa disponível! Toque para abrir';
+    }
+  }
+
+  function openChestDialog() {
+    if (state.pendingChests <= 0) return;
+    els.chestDialogTitle.textContent = 'Presente-surpresa de marco';
+    els.chestDialogDesc.textContent = 'Você alcançou um marco da oficina! Toque para abrir o presente e descobrir a recompensa.';
+    els.chestRewardText.hidden = true;
+    els.chestRewardText.classList.remove('is-rare');
+    els.chestRewardText.textContent = '';
+    els.chestOpenButton.hidden = false;
+    els.chestCloseButton.hidden = true;
+    if (typeof els.chestDialog.showModal === 'function') els.chestDialog.showModal();
+    else els.chestDialog.setAttribute('open', '');
+    els.chestOpenButton.focus();
+  }
+
+  function revealChestReward() {
+    if (state.pendingChests <= 0) return;
+    state.pendingChests -= 1;
+    const milestoneIndex = state.chestMilestones.shift();
+    const reward = rollChestReward(milestoneIndex);
+    if (reward.type === 'gifts') state.gifts += reward.amount;
+    if (reward.type === 'click') state.seasonClickBonus += reward.amount;
+    if (reward.type === 'auto') state.seasonAutoBonus += reward.amount;
+    if (reward.type === 'star') {
+      state.stars += 1;
+      state.starsEarned += 1;
+    }
+    audio.playChestOpen(reward.rare);
+    els.chestRewardText.textContent = rewardText(reward);
+    els.chestRewardText.classList.toggle('is-rare', reward.rare);
+    els.chestRewardText.hidden = false;
+    els.chestOpenButton.hidden = true;
+    els.chestCloseButton.hidden = false;
+    els.chestCloseButton.focus();
+    announce(rewardText(reward));
+    renderAll();
+    saveState();
+  }
+
+  function onChestDialogClose() {
+    renderChestAlert();
+    if (state.pendingChests > 0) els.chestAlertButton.focus();
+    else els.wrapButton.focus();
   }
 
   function renderProgress() {
@@ -450,6 +543,7 @@
     setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
     setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
     renderProgress();
+    renderChestAlert();
     updateCards();
     renderPrestige();
   }
@@ -504,6 +598,10 @@
     state.gifts = 0;
     state.total = 0;
     state.milestoneIndex = 0;
+    state.pendingChests = 0;
+    state.chestMilestones = [];
+    state.seasonClickBonus = 0;
+    state.seasonAutoBonus = 0;
     state.owned[PRESTIGE.startingHelperId] = getEffects().startingHelpers;
     resetViewCaches();
     checkProgress(true);
@@ -692,7 +790,11 @@
       prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), starShopLocked: byId('star-shop-locked'),
       prestigeDialog: byId('prestige-dialog'), prestigeDialogGain: byId('prestige-dialog-gain'),
       prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
-      offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button')
+      offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
+      chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
+      chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
+      chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
+      chestCloseButton: byId('chest-close-button')
     });
   }
 
@@ -716,6 +818,10 @@
     els.prestigeCancel.addEventListener('click', function () { els.prestigeDialog.close('cancel'); });
     els.prestigeConfirm.addEventListener('click', confirmPrestige);
     els.prestigeDialog.addEventListener('close', onPrestigeDialogClose);
+    els.chestAlertButton.addEventListener('click', openChestDialog);
+    els.chestOpenButton.addEventListener('click', revealChestReward);
+    els.chestCloseButton.addEventListener('click', function () { els.chestDialog.close('continue'); });
+    els.chestDialog.addEventListener('close', onChestDialogClose);
     els.offlineClose.addEventListener('click', closeOfflineNotice);
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });

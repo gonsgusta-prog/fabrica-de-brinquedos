@@ -105,6 +105,37 @@
     });
   }
 
+  function playChestOpen(isRare) {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    const duration = 0.28;
+    const length = Math.floor(audioContext.sampleRate * duration);
+    const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.Q.value = 1.6;
+    filter.frequency.setValueAtTime(1100, start);
+    filter.frequency.exponentialRampToValueAtTime(2600, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.start(start);
+
+    const notes = isRare ? [659.25, 830.61, 1046.5] : [659.25, 783.99];
+    notes.forEach(function (frequency, index) {
+      playTone(frequency, start + 0.18 + index * 0.08, 0.24, {
+        type: 'triangle', volume: isRare ? 0.08 : 0.06, attack: 0.02
+      });
+    });
+  }
+
   TF.audio = {
     setMuted: function (value) { isMuted = Boolean(value); },
     isMuted: function () { return isMuted; },
@@ -113,6 +144,7 @@
     playMilestone: playMilestone,
     playPrestige: playPrestige,
     playTab: playTab,
-    playUnlock: playUnlock
+    playUnlock: playUnlock,
+    playChestOpen: playChestOpen
   };
 })();

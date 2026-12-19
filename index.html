@@ -45,6 +45,10 @@
         </div>
       </div>
 
+      <button type="button" id="chest-alert-button" class="chest-alert-button" hidden>
+        Presente-surpresa disponível! Toque para abrir
+      </button>
+
       <div class="subtle-area">
         <button type="button" id="status-button" class="subtle-button">Anunciar status</button>
         <details class="how-to">
@@ -149,6 +153,16 @@
     <div class="dialog-actions">
       <button type="button" id="prestige-cancel-button" class="ctrl-button" autofocus>Cancelar</button>
       <button type="button" id="prestige-confirm-button" class="ctrl-button primary-button">Sim, entregar e reiniciar</button>
+    </div>
+  </dialog>
+
+  <dialog id="chest-dialog" class="dialog chest-dialog" aria-labelledby="chest-dialog-title">
+    <h2 id="chest-dialog-title" class="dialog-title">Presente-surpresa de marco</h2>
+    <p id="chest-dialog-desc" class="chest-dialog-desc">Você alcançou um marco da oficina! Toque para abrir o presente e descobrir a recompensa.</p>
+    <p id="chest-reward-text" class="chest-reward-text" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="chest-open-button" class="ctrl-button primary-button">Toque para abrir o presente</button>
+      <button type="button" id="chest-close-button" class="ctrl-button primary-button" hidden>Continuar</button>
     </div>
   </dialog>
 
