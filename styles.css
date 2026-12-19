@@ -65,7 +65,7 @@ body {
 .counter-value { color: var(--gold); font-size: 3rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .rate-line { font-size: 1.1rem; font-weight: 700; }
 #rate-value { color: var(--gold); }
-.snowstorm-status { margin: 0; padding: .45rem .7rem; color: var(--mint); background: #14302A; border: 1px solid var(--mint); border-radius: .6rem; font-weight: 700; text-align: center; }
+.snowstorm-status { margin: 0; padding: .55rem .7rem; color: var(--mint); background: #14302A; border: 2px solid var(--mint); border-radius: .6rem; font-weight: 800; text-align: center; box-shadow: 0 0 .8rem rgba(110, 231, 183, .28); }
 
 .wrap-button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;

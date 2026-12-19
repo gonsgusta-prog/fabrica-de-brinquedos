@@ -112,6 +112,23 @@
     });
   }
 
+  function playSnowstormStart() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [392, 523.25, 783.99].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.1, 0.42, { type: 'triangle', volume: 0.075, attack: 0.025 });
+    });
+    playTone(1568, start + 0.22, 0.28, { type: 'sine', volume: 0.025, attack: 0.015 });
+  }
+
+  function playSnowstormEnd() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [783.99, 659.25, 523.25].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.1, 0.34, { type: 'sine', volume: 0.065, attack: 0.02 });
+    });
+  }
+
   function playChestOpen(isRare) {
     if (!ensureContext()) return;
     const start = audioContext.currentTime;
@@ -156,6 +173,8 @@
     playPrestige: playPrestige,
     playTab: playTab,
     playUnlock: playUnlock,
+    playSnowstormStart: playSnowstormStart,
+    playSnowstormEnd: playSnowstormEnd,
     playChestOpen: playChestOpen
   };
 })();

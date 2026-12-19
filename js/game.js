@@ -532,7 +532,8 @@
   function renderSnowstorm() {
     const hidden = !snowstormActive;
     if (els.snowstormStatus.hidden !== hidden) els.snowstormStatus.hidden = hidden;
-    if (!hidden) setText(els.snowstormStatus, 'snowstorm', 'Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
+    els.snowstormStatus.classList.toggle('is-active', !hidden);
+    if (!hidden) setText(els.snowstormStatus, 'snowstorm', '❄ Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
   }
 
   function scheduleSnowstorm() {
@@ -543,6 +544,7 @@
     if (snowstormActive || document.hidden) return;
     snowstormActive = true;
     snowstormRemaining = SNOWSTORM_DURATION;
+    audio.playSnowstormStart();
     announce('Nevasca começou! A produção automática e os cliques valem o dobro por 30 segundos.');
   }
 
@@ -554,6 +556,7 @@
         snowstormActive = false;
         snowstormRemaining = 0;
         scheduleSnowstorm();
+        audio.playSnowstormEnd();
         announce('A Nevasca terminou. A produção voltou ao normal.');
       }
     } else {
