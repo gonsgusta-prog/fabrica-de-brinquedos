@@ -810,7 +810,7 @@
   }
 
   function renderToyProduction() {
-    setText(els.toysProductionLine, 'toys-production', 'Brinquedos: ' + formatNumber(state.toys) +
+    setText(els.toyProductionLine, 'toys-production', 'Brinquedos: ' + formatNumber(state.toys) +
       ' (' + formatNumber(getToyRate(), false, 1) + ' por segundo)');
   }
 
