@@ -378,12 +378,17 @@
   }
 
   function checkProgress(silent) {
+    let unlockedAny = false;
     UPGRADES.forEach(function (upgrade) {
       if (!state.unlocked[upgrade.id] && state.total >= upgrade.unlockAt) {
         state.unlocked[upgrade.id] = true;
-        if (!silent && upgrade.unlockAt > 0) announce('Novo item disponível: ' + upgrade.name + '.');
+        if (!silent && upgrade.unlockAt > 0) {
+          unlockedAny = true;
+          announce('Novo item disponível: ' + upgrade.name + '.');
+        }
       }
     });
+    if (unlockedAny && !silent) audio.playUnlock();
     let reached = false;
     while (state.milestoneIndex < MILESTONES.length && state.total >= MILESTONES[state.milestoneIndex]) {
       if (!silent) announce('Marco alcançado: ' + formatNumber(MILESTONES[state.milestoneIndex], true) + ' presentes embrulhados.');
@@ -647,6 +652,7 @@
 
   function selectTab(name, moveFocus) {
     // Guarda a rolagem da aba atual antes de trocar.
+    const changed = activeTab !== name;
     tabScrollPositions[activeTab] = window.scrollY;
     activeTab = name;
     els.tabs.forEach(function (tab) {
@@ -659,6 +665,7 @@
     // Restaura a rolagem da nova aba (0 na primeira visita).
     window.scrollTo(0, tabScrollPositions[name] || 0);
     if (!moveFocus) focusPanelStart(document.getElementById('panel-' + name));
+    if (changed) audio.playTab();
   }
 
   function onTabKeydown(event) {

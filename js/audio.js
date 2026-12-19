@@ -90,12 +90,29 @@
     });
   }
 
+  function playTab() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    playTone(520, start, 0.08, { type: 'triangle', volume: 0.045, attack: 0.008 });
+    playTone(680, start + 0.025, 0.07, { type: 'triangle', volume: 0.035, attack: 0.008 });
+  }
+
+  function playUnlock() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [659.25, 783.99, 1046.5].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.09, 0.24, { type: 'triangle', volume: 0.08, attack: 0.02 });
+    });
+  }
+
   TF.audio = {
     setMuted: function (value) { isMuted = Boolean(value); },
     isMuted: function () { return isMuted; },
     playWrap: playWrap,
     playBuy: playBuy,
     playMilestone: playMilestone,
-    playPrestige: playPrestige
+    playPrestige: playPrestige,
+    playTab: playTab,
+    playUnlock: playUnlock
   };
 })();
