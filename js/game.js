@@ -6,6 +6,7 @@
   const MILESTONES = TF.MILESTONES;
   const PRESTIGE = TF.PRESTIGE;
   const PRESTIGE_UPGRADES = TF.PRESTIGE_UPGRADES;
+  const ACHIEVEMENTS = TF.ACHIEVEMENTS;
   const getUpgradeCost = TF.getUpgradeCost;
   const audio = TF.audio;
 
@@ -22,6 +23,7 @@
   const els = {};
   const cards = {};
   const starCards = {};
+  const achievementCards = {};
   const textCache = {};
   let state = createDefaultState();
   let announceQueue = [];
@@ -33,11 +35,15 @@
     const owned = {};
     const unlocked = {};
     const prestigeUpgrades = {};
+    const achievements = {};
+    const achievementsSeen = {};
     UPGRADES.forEach(function (upgrade) { owned[upgrade.id] = 0; unlocked[upgrade.id] = false; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { prestigeUpgrades[upgrade.id] = 0; });
+    ACHIEVEMENTS.forEach(function (achievement) { achievements[achievement.id] = false; achievementsSeen[achievement.id] = false; });
     return {
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, milestoneIndex: 0,
       muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
+      totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
       pendingChests: 0, chestMilestones: [], seasonClickBonus: 0, seasonAutoBonus: 0
@@ -222,6 +228,13 @@
       next.milestoneIndex = Math.min(safeInt(data.milestoneIndex, 0), MILESTONES.length);
       next.muted = data.muted === true;
       next.volume = Math.min(100, safeInt(data.volume, 100));
+      ACHIEVEMENTS.forEach(function (achievement) {
+        next.achievements[achievement.id] = Boolean(data.achievements && data.achievements[achievement.id]);
+        next.achievementsSeen[achievement.id] = Boolean(data.achievementsSeen && data.achievementsSeen[achievement.id]);
+      });
+      next.totalClicks = safeInt(data.totalClicks, 0);
+      next.chestsOpened = safeInt(data.chestsOpened, 0);
+      next.lifetimeGifts = safe(data.lifetimeGifts, next.total);
       next.fontStep = data.version >= 2
         ? Math.min(safeInt(data.fontStep, DEFAULT_FONT_STEP), FONT_STEPS.length - 1)
         : DEFAULT_FONT_STEP;
@@ -373,6 +386,77 @@
     return anyAffordable;
   }
 
+  function getAchievementValue(metric) {
+    if (metric === 'upgradesBought') {
+      return UPGRADES.reduce(function (sum, upgrade) { return sum + state.owned[upgrade.id]; }, 0);
+    }
+    return state[metric] || 0;
+  }
+
+  function buildAchievementCards() {
+    els.achievementList.textContent = '';
+    ACHIEVEMENTS.forEach(function (achievement) {
+      const item = createElement('li', 'achievement-card');
+      const name = createElement('h3', 'achievement-name', achievement.name);
+      const description = createElement('p', 'achievement-description', achievement.description);
+      const status = createElement('p', 'achievement-status');
+      item.append(name, description, status);
+      els.achievementList.appendChild(item);
+      achievementCards[achievement.id] = { item: item, status: status, key: '' };
+    });
+  }
+
+  function renderAchievements() {
+    if (!els.achievementList) return;
+    let achievedCount = 0;
+    let unseen = false;
+    ACHIEVEMENTS.forEach(function (achievement) {
+      const achieved = state.achievements[achievement.id] === true;
+      if (achieved) achievedCount += 1;
+      if (achieved && !state.achievementsSeen[achievement.id]) unseen = true;
+      const card = achievementCards[achievement.id];
+      const key = achieved ? 'achieved' : 'locked';
+      if (card.key === key) return;
+      card.key = key;
+      card.item.classList.toggle('is-achieved', achieved);
+      card.status.textContent = achieved ? 'Conquistada' : 'Bloqueada';
+    });
+    setText(els.achievementsCount, 'achievements-count', achievedCount + ' de ' + ACHIEVEMENTS.length + ' conquistas');
+    els.achievementBadge.hidden = !unseen;
+    els.achievementBadgeSr.hidden = !unseen;
+    els.achievementTab.classList.toggle('has-alert', unseen);
+  }
+
+  function checkAchievements(silent) {
+    const newlyUnlocked = [];
+    ACHIEVEMENTS.forEach(function (achievement) {
+      if (state.achievements[achievement.id] || getAchievementValue(achievement.metric) < achievement.target) return;
+      state.achievements[achievement.id] = true;
+      newlyUnlocked.push(achievement);
+      if (activeTab === 'achievements') state.achievementsSeen[achievement.id] = true;
+    });
+    if (!newlyUnlocked.length) return;
+    if (!silent) {
+      announce('Conquistas desbloqueadas: ' + newlyUnlocked.map(function (achievement) { return achievement.name; }).join(', ') + '.');
+      audio.playUnlock();
+    }
+    renderAchievements();
+  }
+
+  function markAchievementsSeen() {
+    let changed = false;
+    ACHIEVEMENTS.forEach(function (achievement) {
+      if (state.achievements[achievement.id] && !state.achievementsSeen[achievement.id]) {
+        state.achievementsSeen[achievement.id] = true;
+        changed = true;
+      }
+    });
+    if (changed) {
+      renderAchievements();
+      saveState();
+    }
+  }
+
   function buyStarUpgrade(id) {
     const upgrade = PRESTIGE_UPGRADES.find(function (item) { return item.id === id; });
     if (!upgrade) return;
@@ -484,6 +568,7 @@
   function revealChestReward() {
     if (state.pendingChests <= 0) return;
     state.pendingChests -= 1;
+    state.chestsOpened += 1;
     const milestoneIndex = state.chestMilestones.shift();
     const reward = rollChestReward(milestoneIndex);
     if (reward.type === 'gifts') state.gifts += reward.amount;
@@ -493,6 +578,7 @@
       state.stars += 1;
       state.starsEarned += 1;
     }
+    checkAchievements(false);
     audio.playChestOpen(reward.rare);
     els.chestRewardText.textContent = rewardText(reward);
     els.chestRewardText.classList.toggle('is-rare', reward.rare);
@@ -563,12 +649,14 @@
     renderChestAlert();
     updateCards();
     renderPrestige();
+    renderAchievements();
   }
 
   function resetViewCaches() {
     Object.keys(textCache).forEach(function (key) { delete textCache[key]; });
     UPGRADES.forEach(function (upgrade) { cards[upgrade.id].key = ''; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { starCards[upgrade.id].key = ''; });
+    ACHIEVEMENTS.forEach(function (achievement) { achievementCards[achievement.id].key = ''; });
   }
 
   /* ---------- Actions ---------- */
@@ -576,10 +664,13 @@
   function addGifts(amount) {
     state.gifts += amount;
     state.total += amount;
+    state.lifetimeGifts += amount;
     checkProgress(false);
+    checkAchievements(false);
   }
 
   function wrapGift() {
+    state.totalClicks += 1;
     addGifts(getClickPower());
     audio.playWrap();
     els.wrapButton.classList.remove('is-wrapping');
@@ -598,6 +689,7 @@
     }
     state.gifts -= cost;
     state.owned[id] += 1;
+    checkAchievements(false);
     audio.playBuy();
     const effect = upgrade.type === 'click'
       ? 'Agora cada clique rende ' + formatPower(getClickPower(), true) + '.'
@@ -630,6 +722,7 @@
     state.stars += gain;
     state.starsEarned += gain;
     state.christmases += 1;
+    checkAchievements(false);
     startNewSeason();
     audio.playPrestige();
     renderAll();
@@ -684,14 +777,16 @@
 
   // Credits time away using the same rules as the initial welcome-back calculation.
   // The caller updates lastTick before invoking this function, so the time cannot be credited twice.
-  function creditOfflineProduction(awaySeconds) {
+  function creditOfflineProduction(awaySeconds, silentAchievements) {
     const cappedSeconds = Math.min(awaySeconds, getEffects().offlineCapSeconds);
     const earned = getRate() * cappedSeconds * getEffects().offlineEfficiency;
     let welcomeMessage = '';
     if (earned >= 1) {
       state.gifts += earned;
       state.total += earned;
+      state.lifetimeGifts += earned;
       checkProgress(true);
+      checkAchievements(Boolean(silentAchievements));
       if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
         showOfflineNotice(earned, awaySeconds);
         welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) + '.';
@@ -788,7 +883,7 @@
 
   let activeTab = 'game';
   // Só em memória (sem localStorage): posição de rolagem de cada aba nesta sessão.
-  const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0 };
+  const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0, achievements: 0 };
 
   function selectTab(name, moveFocus) {
     // Guarda a rolagem da aba atual antes de trocar.
@@ -805,6 +900,7 @@
     // Restaura a rolagem da nova aba (0 na primeira visita).
     window.scrollTo(0, tabScrollPositions[name] || 0);
     if (!moveFocus) focusPanelStart(document.getElementById('panel-' + name));
+    if (name === 'achievements') markAchievementsSeen();
     if (changed) audio.playTab();
   }
 
@@ -851,6 +947,9 @@
       tabBar: document.querySelector('.tab-bar'),
       upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
       upgradeBadgeSr: byId('upgrade-badge-sr'),
+      achievementTab: byId('tab-achievements'), achievementBadge: byId('achievement-badge'),
+      achievementBadgeSr: byId('achievement-badge-sr'), achievementsCount: byId('achievements-count'),
+      achievementList: byId('achievement-list'),
       starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
       christmasCount: byId('christmas-count'), bonusPerStar: byId('bonus-per-star'),
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
@@ -940,7 +1039,9 @@
     audio.setVolume(state.volume / 100);
     buildUpgradeCards();
     buildStarCards();
+    buildAchievementCards();
     checkProgress(true);
+    checkAchievements(true);
     applyFont();
     renderMute();
     renderVolume();
@@ -948,7 +1049,7 @@
 
     // Offline production: always credited; the notice only appears for a real absence.
     const awaySeconds = Math.max(0, (Date.now() - state.savedAt) / 1000);
-    const welcomeMessage = creditOfflineProduction(awaySeconds);
+    const welcomeMessage = creditOfflineProduction(awaySeconds, true);
     // One combined announcement. It also covers saves that were already past the prestige goal.
     setTimeout(function () {
       if (welcomeMessage) announce(welcomeMessage);

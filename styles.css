@@ -118,6 +118,13 @@ body {
 .panel:has(> .balance-line) { display: flex; flex-direction: column; gap: 1rem; }
 .balance-value { color: var(--gold); font-weight: 800; }
 .upgrade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.achievement-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.achievement-card { background: var(--card); border: 2px solid var(--border); border-radius: 1rem; padding: .9rem; }
+.achievement-card.is-achieved { border-color: var(--mint); }
+.achievement-name { margin: 0; font-size: 1.15rem; }
+.achievement-description, .achievement-status { margin: .25rem 0 0; }
+.achievement-status { color: var(--muted); font-weight: 700; }
+.achievement-card.is-achieved .achievement-status { color: var(--mint); }
 .upgrade-card {
   background: var(--card); border: 2px solid var(--border); border-radius: 1rem; padding: .9rem;
   scroll-margin-top: calc(6.5rem + env(safe-area-inset-top)); /* em rem: acompanha o texto grande */

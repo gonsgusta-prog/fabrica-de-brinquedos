@@ -137,6 +137,12 @@
         </div>
       </div>
     </section>
+
+    <section id="panel-achievements" class="panel" role="tabpanel" aria-labelledby="tab-achievements" hidden>
+      <h2 class="section-title" tabindex="-1" data-tab-focus>Conquistas</h2>
+      <p id="achievements-count" class="balance-line">0 de 20 conquistas</p>
+      <ul id="achievement-list" class="achievement-list"></ul>
+    </section>
   </main>
 
   <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
@@ -144,6 +150,7 @@
     <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="upgrade-badge-sr" class="visually-hidden" hidden>, melhoria disponível</span></button>
     <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
     <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
+    <button type="button" role="tab" id="tab-achievements" class="tab-button" data-tab="achievements" aria-controls="panel-achievements" aria-selected="false" tabindex="-1">Conquistas<span id="achievement-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="achievement-badge-sr" class="visually-hidden" hidden>, conquista disponível</span></button>
   </div>
 
   <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
@@ -174,6 +181,7 @@
   <script src="js/audio.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/prestige.js"></script>
+  <script src="js/achievements.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
