@@ -821,6 +821,18 @@
     selectTab(els.tabs[target].dataset.tab, true);
   }
 
+  function observeTabBar() {
+    if (!els.tabBar) return;
+    const updateHeight = function () {
+      document.documentElement.style.setProperty('--tab-bar-height', els.tabBar.getBoundingClientRect().height + 'px');
+    };
+    updateHeight();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(updateHeight);
+      observer.observe(els.tabBar);
+    }
+  }
+
   /* ---------- Setup ---------- */
 
   function cacheElements() {
@@ -836,6 +848,7 @@
       resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
       resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
       tabs: Array.from(document.querySelectorAll('[role="tab"]')),
+      tabBar: document.querySelector('.tab-bar'),
       upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
       upgradeBadgeSr: byId('upgrade-badge-sr'),
       starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
@@ -921,6 +934,7 @@
 
   function init() {
     cacheElements();
+    observeTabBar();
     loadState();
     audio.setMuted(state.muted);
     audio.setVolume(state.volume / 100);
