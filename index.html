@@ -10,13 +10,6 @@
 <body>
   <h1 class="visually-hidden">Fábrica de Brinquedos</h1>
 
-  <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
-    <button type="button" role="tab" id="tab-game" class="tab-button" data-tab="game" aria-controls="panel-game" aria-selected="true">Jogo</button>
-    <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
-    <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
-    <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
-  </div>
-
   <main class="main">
     <section id="offline-banner" class="offline-banner" aria-labelledby="offline-title" hidden>
       <h2 id="offline-title" class="card-title">Bem-vindo de volta</h2>
@@ -25,7 +18,7 @@
     </section>
 
     <section id="panel-game" class="panel" role="tabpanel" aria-labelledby="tab-game">
-      <h2 class="visually-hidden">Jogo</h2>
+      <h2 class="visually-hidden" tabindex="-1" data-tab-focus>Jogo</h2>
 
       <div class="card counter-card">
         <p class="counter-label">Presentes embrulhados</p>
@@ -71,7 +64,7 @@
     </section>
 
     <section id="panel-upgrades" class="panel" role="tabpanel" aria-labelledby="tab-upgrades" hidden>
-      <p class="balance-line">Presentes: <span id="upgrades-balance" class="balance-value">0</span></p>
+      <p class="balance-line" tabindex="-1" data-tab-focus>Presentes: <span id="upgrades-balance" class="balance-value">0</span></p>
       <h2 class="section-title">Melhorias de clique</h2>
       <ul id="click-upgrade-list" class="upgrade-list"></ul>
       <h2 class="section-title">Linha de produção</h2>
@@ -79,7 +72,7 @@
     </section>
 
     <section id="panel-stars" class="panel" role="tabpanel" aria-labelledby="tab-stars" hidden>
-      <h2 class="section-title">Estrelas de Natal</h2>
+      <h2 class="section-title" tabindex="-1" data-tab-focus>Estrelas de Natal</h2>
 
       <div class="card stats-card">
         <p>Estrelas para gastar: <span id="stars-balance" class="stat-value">0</span></p>
@@ -112,7 +105,7 @@
     </section>
 
     <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
-      <h2 class="section-title">Configurações</h2>
+      <h2 class="section-title" tabindex="-1" data-tab-focus>Configurações</h2>
 
       <div class="card">
         <h3 class="card-title">Tamanho do texto</h3>
@@ -140,6 +133,13 @@
       </div>
     </section>
   </main>
+
+  <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
+    <button type="button" role="tab" id="tab-game" class="tab-button" data-tab="game" aria-controls="panel-game" aria-selected="true">Jogo</button>
+    <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
+    <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
+    <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
+  </div>
 
   <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 

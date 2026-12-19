@@ -573,11 +573,19 @@
     els.offlineBanner.hidden = false;
   }
 
+  function focusPanelStart(panel) {
+    if (!panel) return;
+    const target = panel.querySelector('[data-tab-focus], h2');
+    if (!target) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus();
+  }
+
   function closeOfflineNotice() {
     els.offlineBanner.hidden = true;
     // The button disappears, so focus moves to a stable place instead of falling back to the page top.
     if (activeTab === 'game') els.wrapButton.focus();
-    else (els.tabs.find(function (tab) { return tab.dataset.tab === activeTab; }) || els.wrapButton).focus();
+    else focusPanelStart(document.getElementById('panel-' + activeTab));
   }
 
   /* ---------- Settings ---------- */
@@ -648,8 +656,9 @@
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
       if (active && moveFocus) tab.focus();
     });
-    // Restaura a rolagem da nova aba (0 na primeira visita). O foco segue só o moveFocus.
+    // Restaura a rolagem da nova aba (0 na primeira visita).
     window.scrollTo(0, tabScrollPositions[name] || 0);
+    if (!moveFocus) focusPanelStart(document.getElementById('panel-' + name));
   }
 
   function onTabKeydown(event) {
