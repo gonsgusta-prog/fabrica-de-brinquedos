@@ -16,7 +16,6 @@
   const SAVE_VERSION = 3;
   const FONT_STEPS = [1, 1.125, 1.25, 1.5, 1.75, 2];
   const DEFAULT_FONT_STEP = 2;
-  const OFFLINE_CAP_SECONDS = 7200;
   const OFFLINE_NOTICE_MIN_SECONDS = 30;
   const OFFLINE_TICK_THRESHOLD_SECONDS = 5;
 
@@ -674,9 +673,10 @@
   /* ---------- Welcome-back banner ---------- */
 
   function showOfflineNotice(earned, awaySeconds) {
-    const capHours = OFFLINE_CAP_SECONDS / 3600;
+    const capSeconds = getEffects().offlineCapSeconds;
+    const capHours = capSeconds / 3600;
     els.offlineText.textContent = 'Você ficou fora por ' + formatDuration(awaySeconds) + '. Enquanto isso, a fábrica embrulhou ' +
-      giftsText(earned) + '.' + (awaySeconds > OFFLINE_CAP_SECONDS
+      giftsText(earned) + '.' + (awaySeconds > capSeconds
         ? ' A fábrica trabalha sozinha por no máximo ' + capHours + ' horas.' : '');
     els.offlineBanner.hidden = false;
   }
@@ -684,7 +684,7 @@
   // Credits time away using the same rules as the initial welcome-back calculation.
   // The caller updates lastTick before invoking this function, so the time cannot be credited twice.
   function creditOfflineProduction(awaySeconds) {
-    const cappedSeconds = Math.min(awaySeconds, OFFLINE_CAP_SECONDS);
+    const cappedSeconds = Math.min(awaySeconds, getEffects().offlineCapSeconds);
     const earned = getRate() * cappedSeconds * getEffects().offlineEfficiency;
     let welcomeMessage = '';
     if (earned >= 1) {

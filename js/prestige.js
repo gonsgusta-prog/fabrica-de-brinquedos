@@ -63,7 +63,7 @@
       description: 'A fábrica trabalha melhor enquanto você está fora do jogo.',
       effectKey: 'offlineEfficiency', perLevel: 0.2, baseCost: 2, costGrowth: 1.8, maxLevel: 5,
       describe: function (level) {
-        return 'a fábrica produz ' + percent(1 + 0.2 * level) + '% do normal enquanto você está fora.';
+        return 'a fábrica produz ' + percent(1 + 0.2 * level) + '% do normal enquanto você está fora e trabalha sozinha por até ' + (2 + level) + ' horas.';
       }
     },
     {
@@ -82,11 +82,12 @@
 
   // Combines the levels of every permanent upgrade into plain numbers the game can use.
   TF.getPrestigeEffects = function (levels) {
-    const effects = { costMultiplier: 1, clickMultiplier: 1, autoMultiplier: 1, offlineEfficiency: 1, startingHelpers: 0 };
+    const effects = { costMultiplier: 1, clickMultiplier: 1, autoMultiplier: 1, offlineEfficiency: 1, offlineCapSeconds: 7200, startingHelpers: 0 };
     TF.PRESTIGE_UPGRADES.forEach(function (upgrade) {
       const raw = levels && levels[upgrade.id];
       const level = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), upgrade.maxLevel) : 0;
       effects[upgrade.effectKey] += upgrade.perLevel * level;
+      if (upgrade.id === 'warm-fireplace') effects.offlineCapSeconds += 3600 * level;
     });
     return effects;
   };
