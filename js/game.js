@@ -411,7 +411,6 @@
         ' presentes embrulhados. Um presente-surpresa chegou! Toque para abrir.');
     }
     renderChestAlert();
-    if (reached && !silent && !els.prestigeDialog.open && !els.chestDialog.open) els.chestAlertButton.focus();
     if (reached && !silent) audio.playMilestone();
     if (!silent) checkPrestigeUnlock();
   }
@@ -443,12 +442,12 @@
   function renderChestAlert() {
     if (!els.chestAlertButton) return;
     const count = state.pendingChests;
-    els.chestAlertButton.hidden = count <= 0;
-    if (count > 1) {
-      els.chestAlertButton.textContent = 'Presentes-surpresa disponíveis (' + formatNumber(count) + ')! Toque para abrir';
-    } else {
-      els.chestAlertButton.textContent = 'Presente-surpresa disponível! Toque para abrir';
-    }
+    const hidden = count <= 0;
+    if (els.chestAlertButton.hidden !== hidden) els.chestAlertButton.hidden = hidden;
+    const text = count > 1
+      ? 'Presentes-surpresa disponíveis (' + formatNumber(count) + ')! Toque para abrir'
+      : 'Presente-surpresa disponível! Toque para abrir';
+    setText(els.chestAlertButton, 'chest-alert', text);
   }
 
   function openChestDialog() {
