@@ -207,6 +207,17 @@
       message += ' Estrelas de Natal: ' + formatNumber(state.stars, true) + ', com bônus de produção ' + spokenBonus(state.starsEarned) + '. ' +
         'Natais celebrados: ' + formatNumber(state.christmases, true) + '. ' + prestigeText;
     }
+    const cheapestUnlocked = UPGRADES.reduce(function (cheapest, upgrade) {
+      if (!state.unlocked[upgrade.id]) return cheapest;
+      const cost = costOf(upgrade);
+      if (!cheapest || cost < cheapest.cost) return { upgrade: upgrade, cost: cost };
+      return cheapest;
+    }, null);
+    if (cheapestUnlocked) {
+      message += state.gifts >= cheapestUnlocked.cost
+        ? ' Você já pode comprar ' + cheapestUnlocked.upgrade.name + ' por ' + formatNumber(cheapestUnlocked.cost, true) + ' presentes.'
+        : ' A melhoria mais barata é ' + cheapestUnlocked.upgrade.name + '; faltam ' + formatNumber(Math.ceil(cheapestUnlocked.cost - state.gifts), true) + ' presentes.';
+    }
     announce(message);
   }
 
