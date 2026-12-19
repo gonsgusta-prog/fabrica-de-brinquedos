@@ -46,7 +46,7 @@
       totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
-      pendingChests: 0, chestMilestones: [], seasonClickBonus: 0, seasonAutoBonus: 0
+      pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0
     };
   }
 
@@ -253,6 +253,7 @@
         .map(function (value) { return safeInt(value, -1); })
         .filter(function (value) { return value >= 0 && value < MILESTONES.length; });
       next.pendingChests = Math.min(safeInt(data.pendingChests, 0), next.chestMilestones.length);
+      next.lastDailyDate = typeof data.lastDailyDate === 'string' ? data.lastDailyDate : '';
       next.seasonClickBonus = safe(data.seasonClickBonus, 0);
       next.seasonAutoBonus = safe(data.seasonAutoBonus, 0);
       PRESTIGE_UPGRADES.forEach(function (upgrade) {
@@ -514,6 +515,26 @@
     renderChestAlert();
     if (reached && !silent) audio.playMilestone();
     if (!silent) checkPrestigeUnlock();
+  }
+
+  function getLocalDateKey() {
+    const now = new Date();
+    const pad = function (value) { return String(value).padStart(2, '0'); };
+    return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  }
+
+  function claimDailyChest() {
+    const today = getLocalDateKey();
+    if (state.lastDailyDate === today) return false;
+    state.pendingChests = Math.min(Math.max(0, state.pendingChests), state.chestMilestones.length);
+    const lastMilestoneIndex = Math.max(0, MILESTONES.length - 1);
+    const milestoneIndex = Math.min(lastMilestoneIndex, Math.max(0, state.milestoneIndex - 1));
+    state.chestMilestones.push(milestoneIndex);
+    state.pendingChests = Math.min(state.pendingChests + 1, state.chestMilestones.length);
+    state.lastDailyDate = today;
+    renderChestAlert();
+    announce('Presente-surpresa diário recebido! Toque no botão de presente-surpresa para abrir.');
+    return true;
   }
 
   function rollChestReward(milestoneIndex) {
@@ -1022,10 +1043,14 @@
       }
       const now = performance.now();
       const awaySeconds = (now - lastTick) / 1000;
+      const dailyClaimed = claimDailyChest();
       if (awaySeconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         lastTick = now;
         const welcomeMessage = creditOfflineProduction(awaySeconds);
         if (welcomeMessage) announce(welcomeMessage);
+        renderAll();
+        saveState();
+      } else if (dailyClaimed) {
         renderAll();
         saveState();
       }
@@ -1052,6 +1077,8 @@
     // Offline production: always credited; the notice only appears for a real absence.
     const awaySeconds = Math.max(0, (Date.now() - state.savedAt) / 1000);
     const welcomeMessage = creditOfflineProduction(awaySeconds, true);
+    const dailyClaimed = claimDailyChest();
+    if (dailyClaimed) saveState();
     // One combined announcement. It also covers saves that were already past the prestige goal.
     setTimeout(function () {
       if (welcomeMessage) announce(welcomeMessage);
@@ -1066,6 +1093,7 @@
       const now = performance.now();
       const seconds = (now - lastTick) / 1000;
       lastTick = now;
+      const dailyClaimed = claimDailyChest();
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         const welcomeMessage = creditOfflineProduction(seconds);
         if (welcomeMessage) announce(welcomeMessage);
@@ -1073,6 +1101,7 @@
       } else {
         const rate = getRate();
         if (rate > 0) addGifts(rate * seconds);
+        if (dailyClaimed) saveState();
       }
       renderAll();
     }, 100);
