@@ -53,15 +53,6 @@
 
       <div class="subtle-area">
         <button type="button" id="status-button" class="subtle-button">Anunciar status</button>
-        <details class="how-to">
-          <summary class="subtle-button">Como jogar</summary>
-          <ul>
-            <li>Aperte Espaço ou Enter, ou toque no botão grande, para embrulhar um presente.</li>
-            <li>Na aba Melhorias, compre itens para ganhar mais por clique e para a fábrica produzir sozinha.</li>
-            <li>Ao juntar presentes suficientes, a aba Estrelas de Natal permite recomeçar a oficina em troca de bônus permanentes.</li>
-            <li>Aperte S para ouvir seus presentes e a produção por segundo. Depois do primeiro prestígio, você também ouve suas Estrelas de Natal.</li>
-          </ul>
-        </details>
       </div>
     </section>
 
@@ -169,6 +160,44 @@
       <p id="achievements-count" class="balance-line">0 de 20 conquistas</p>
       <ul id="achievement-list" class="achievement-list"></ul>
     </section>
+
+    <section id="panel-info" class="panel" role="tabpanel" aria-labelledby="tab-info" hidden>
+      <h2 class="section-title" tabindex="-1" data-tab-focus>Informações</h2>
+
+      <div class="card">
+        <h3 class="card-title">Como jogar (guia completo)</h3>
+        <ul class="info-list">
+          <li><strong>Embrulhar presentes:</strong> toque no botão grande ou pressione Espaço/Enter na aba Jogo.</li>
+          <li><strong>Melhorias e Brinquedos prontos:</strong> compre melhorias de clique, produção automática e, após o primeiro Natal, upgrades de Brinquedos prontos.</li>
+          <li><strong>Presentes-surpresa e presente diário:</strong> alcançando marcos e uma vez por dia chegam presentes-surpresa com pacotes de presentes, bônus de temporada ou uma Estrela rara.</li>
+          <li><strong>Nevasca:</strong> evento aleatório que dobra cliques e produção automática por 30 segundos.</li>
+          <li><strong>Noite de Natal (1º prestígio):</strong> entregue seus presentes para ganhar Estrelas de Natal permanentes e liberar a Loja de Estrelas.</li>
+          <li><strong>Véspera de Ano Novo (2º prestígio):</strong> troque Brinquedos prontos por Fogos de Artifício permanentes.</li>
+          <li><strong>Progresso offline e salvamento:</strong> o jogo salva automaticamente no navegador e continua produzindo enquanto você está fora.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Atalhos de teclado</h3>
+        <ul class="info-list">
+          <li>Espaço ou Enter: embrulhar presente na aba Jogo.</li>
+          <li>S: anunciar o status.</li>
+          <li>Setas esquerda/direita, Home e End: navegar entre as abas.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Acessibilidade</h3>
+        <p>O jogo foi pensado para baixa visão e leitores de tela, com alto contraste, texto ajustável de 100% a 200%, controle de volume e mudo, além de anúncios por região ao vivo.</p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Créditos</h3>
+        <p>Criado e desenvolvido por Gustavo Gonsalves Branco.</p>
+        <p>Projeto: Fábrica de Brinquedos.</p>
+        <p>Áudio sintetizado via Web Audio API, sem arquivos externos.</p>
+      </div>
+    </section>
   </main>
 
   <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
@@ -177,6 +206,7 @@
     <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
     <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
     <button type="button" role="tab" id="tab-achievements" class="tab-button" data-tab="achievements" aria-controls="panel-achievements" aria-selected="false" tabindex="-1">Conquistas<span id="achievement-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="achievement-badge-sr" class="visually-hidden" hidden>, conquista disponível</span></button>
+    <button type="button" role="tab" id="tab-info" class="tab-button" data-tab="info" aria-controls="panel-info" aria-selected="false" tabindex="-1">Informações</button>
   </div>
 
   <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>

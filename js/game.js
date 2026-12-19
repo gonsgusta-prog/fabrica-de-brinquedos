@@ -1197,7 +1197,7 @@
 
   let activeTab = 'game';
   // Só em memória (sem localStorage): posição de rolagem de cada aba nesta sessão.
-  const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0, achievements: 0 };
+  const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0, achievements: 0, info: 0 };
 
   function selectTab(name, moveFocus) {
     // Guarda a rolagem da aba atual antes de trocar.
