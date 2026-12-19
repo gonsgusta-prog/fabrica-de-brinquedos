@@ -30,6 +30,13 @@
   let announceTimer = null;
   let lastTick = performance.now();
   let introDone = false; // the unlock announcement waits for the welcome-back message
+  let snowstormActive = false;
+  let snowstormRemaining = 0;
+  let snowstormNextIn = 0;
+
+  const SNOWSTORM_MIN_DELAY = 240;
+  const SNOWSTORM_MAX_DELAY = 480;
+  const SNOWSTORM_DURATION = 30;
 
   function createDefaultState() {
     const owned = {};
@@ -138,18 +145,23 @@
     return TF.getStarBonus(state.starsEarned);
   }
 
+  function getSnowstormMultiplier() {
+    return snowstormActive && !document.hidden ? 2 : 1;
+  }
+
   function getClickPower() {
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus);
+    return base * getStarMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier();
   }
 
-  function getRate() {
+  function getRate(includeSnowstorm) {
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 0);
-    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus);
+    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
+    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
   }
 
   function costOf(upgrade, effects) {
@@ -517,6 +529,39 @@
     if (!silent) checkPrestigeUnlock();
   }
 
+  function renderSnowstorm() {
+    const hidden = !snowstormActive;
+    if (els.snowstormStatus.hidden !== hidden) els.snowstormStatus.hidden = hidden;
+    if (!hidden) setText(els.snowstormStatus, 'snowstorm', 'Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
+  }
+
+  function scheduleSnowstorm() {
+    snowstormNextIn = SNOWSTORM_MIN_DELAY + Math.random() * (SNOWSTORM_MAX_DELAY - SNOWSTORM_MIN_DELAY);
+  }
+
+  function startSnowstorm() {
+    if (snowstormActive || document.hidden) return;
+    snowstormActive = true;
+    snowstormRemaining = SNOWSTORM_DURATION;
+    announce('Nevasca começou! A produção automática e os cliques valem o dobro por 30 segundos.');
+  }
+
+  function updateSnowstorm(seconds) {
+    if (document.hidden) return;
+    if (snowstormActive) {
+      snowstormRemaining -= seconds;
+      if (snowstormRemaining <= 0) {
+        snowstormActive = false;
+        snowstormRemaining = 0;
+        scheduleSnowstorm();
+        announce('A Nevasca terminou. A produção voltou ao normal.');
+      }
+    } else {
+      snowstormNextIn -= seconds;
+      if (snowstormNextIn <= 0) startSnowstorm();
+    }
+  }
+
   function getLocalDateKey() {
     const now = new Date();
     const pad = function (value) { return String(value).padStart(2, '0'); };
@@ -669,6 +714,7 @@
     setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
     renderProgress();
     renderChestAlert();
+    renderSnowstorm();
     updateCards();
     renderPrestige();
     renderAchievements();
@@ -802,7 +848,7 @@
   // The caller updates lastTick before invoking this function, so the time cannot be credited twice.
   function creditOfflineProduction(awaySeconds, silentAchievements) {
     const cappedSeconds = Math.min(awaySeconds, getEffects().offlineCapSeconds);
-    const earned = getRate() * cappedSeconds * getEffects().offlineEfficiency;
+    const earned = getRate(false) * cappedSeconds * getEffects().offlineEfficiency;
     let welcomeMessage = '';
     if (earned >= 1) {
       state.gifts += earned;
@@ -981,6 +1027,7 @@
       prestigeDialog: byId('prestige-dialog'), prestigeDialogGain: byId('prestige-dialog-gain'),
       prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
       offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
+      snowstormStatus: byId('snowstorm-status'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
       chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
@@ -1062,6 +1109,7 @@
     cacheElements();
     observeTabBar();
     loadState();
+    scheduleSnowstorm();
     audio.setMuted(state.muted);
     audio.setVolume(state.volume / 100);
     buildUpgradeCards();
@@ -1093,6 +1141,7 @@
       const now = performance.now();
       const seconds = (now - lastTick) / 1000;
       lastTick = now;
+      updateSnowstorm(seconds);
       const dailyClaimed = claimDailyChest();
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         const welcomeMessage = creditOfflineProduction(seconds);
