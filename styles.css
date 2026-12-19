@@ -29,7 +29,12 @@ body {
 }
 .tab-button[aria-selected="true"] { color: var(--gold); background: #222F4A; border-top-color: var(--gold); }
 .tab-button:focus-visible { outline-offset: -5px; }
-.tab-badge { display: inline-block; width: .6rem; height: .6rem; margin-left: .35rem; border-radius: 50%; background: var(--mint); }
+.tab-badge { display: inline-block; width: .75rem; height: .75rem; margin-left: .35rem; border-radius: 50%; background: var(--mint); vertical-align: middle; }
+.tab-button.has-alert[aria-selected="false"] {
+  color: var(--mint);
+  background: #14302A;
+  border-top-color: var(--mint);
+}
 
 .main { max-width: 44rem; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1rem 1rem; }
 @media (min-width: 40em) {

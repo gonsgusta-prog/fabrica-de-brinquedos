@@ -290,6 +290,8 @@
         : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
     });
     els.upgradeBadge.hidden = !anyAffordable;
+    els.upgradeBadgeSr.hidden = !anyAffordable;
+    els.upgradeTab.classList.toggle('has-alert', anyAffordable);
   }
 
   /* ---------- Star shop cards ---------- */
@@ -411,20 +413,6 @@
       els.milestoneFill.style.width = percent.toFixed(1) + '%';
     }
 
-    const effects = getEffects();
-    let target = null;
-    let targetCost = Infinity;
-    UPGRADES.forEach(function (upgrade) {
-      const cost = costOf(upgrade, effects);
-      if (state.unlocked[upgrade.id] && cost < targetCost) { target = upgrade; targetCost = cost; }
-    });
-    if (target && state.gifts >= targetCost) {
-      setText(els.upgradeText, 'upgrade', 'Melhoria disponível: ' + target.name);
-      els.upgradeFill.style.width = '100%';
-    } else if (target) {
-      setText(els.upgradeText, 'upgrade', 'Próxima melhoria: ' + target.name + ' (faltam ' + formatNumber(Math.ceil(targetCost - state.gifts)) + ')');
-      els.upgradeFill.style.width = Math.max(0, (state.gifts / targetCost) * 100).toFixed(1) + '%';
-    }
   }
 
   function renderPrestige() {
@@ -690,13 +678,13 @@
       wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
       milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
-      upgradeText: byId('upgrade-text'), upgradeFill: byId('upgrade-fill'),
       fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
       muteButton: byId('mute-button'), statusButton: byId('status-button'),
       resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
       resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
       tabs: Array.from(document.querySelectorAll('[role="tab"]')),
-      upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
+      upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
+      upgradeBadgeSr: byId('upgrade-badge-sr'),
       starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
       christmasCount: byId('christmas-count'), bonusPerStar: byId('bonus-per-star'),
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
