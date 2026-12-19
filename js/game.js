@@ -151,6 +151,10 @@
     return TF.getStarBonus(state.starsEarned);
   }
 
+  function getFireworkMultiplier() {
+    return TF.getFireworkBonus(state.fireworksEarned);
+  }
+
   function getSnowstormMultiplier() {
     return snowstormActive && !document.hidden ? 2 : 1;
   }
@@ -159,7 +163,7 @@
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier();
   }
 
   function getRate(includeSnowstorm) {
@@ -167,7 +171,7 @@
       return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
-    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
   }
 
   function getToyRate(includeSnowstorm) {
@@ -175,7 +179,7 @@
       return sum + upgrade.power * state.toyOwned[upgrade.id];
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
-    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
   }
 
   function costOf(upgrade, effects) {
@@ -199,6 +203,18 @@
     };
   }
 
+  function getNewYearInfo() {
+    const gain = TF.getFireworksForTotal(state.totalToys);
+    const currentTarget = gain > 0 ? TF.getTotalForFireworks(gain) : 0;
+    const nextTarget = TF.getTotalForFireworks(gain + 1);
+    return {
+      gain: gain,
+      available: gain >= 1,
+      missing: Math.max(0, Math.ceil(nextTarget - state.totalToys)),
+      progress: Math.min(100, Math.max(0, ((state.totalToys - currentTarget) / (nextTarget - currentTarget)) * 100))
+    };
+  }
+
   /* ---------- Screen reader announcements (live region) ---------- */
 
   function announce(message) {
@@ -218,12 +234,17 @@
     const info = getPrestigeInfo();
     let message = 'Você tem ' + formatNumber(state.gifts, true) + ' presentes. Produção: ' +
       formatNumber(getRate(), true, 1) + ' por segundo. Cada clique rende ' + formatPower(getClickPower(), true) + '.';
-    if (state.christmases > 0 || info.available) {
+    if (state.christmases > 0 || info.available || state.newYearUnlocked) {
       const prestigeText = info.available
         ? 'Prestígio disponível: se você entregar os presentes agora, ganha ' + starsLabel(info.gain, true) + '.'
         : 'Prestígio ainda não disponível: faltam ' + formatNumber(info.missing, true) + ' presentes nesta temporada.';
       message += ' Estrelas de Natal: ' + formatNumber(state.stars, true) + ', com bônus de produção ' + spokenBonus(state.starsEarned) + '. ' +
         'Natais celebrados: ' + formatNumber(state.christmases, true) + '. ' + prestigeText;
+    }
+    if (state.newYearUnlocked) {
+      message += ' Brinquedos prontos: ' + formatNumber(state.toys, true) + ', produzindo ' + formatNumber(getToyRate(), true, 1) +
+        ' por segundo. Fogos de Artifício: ' + formatNumber(state.fireworks, true) + ', com bônus de ' +
+        formatNumber((getFireworkMultiplier() - 1) * 100, true) + ' por cento.';
     }
     const cheapestUnlocked = UPGRADES.reduce(function (cheapest, upgrade) {
       if (!state.unlocked[upgrade.id]) return cheapest;
@@ -349,17 +370,18 @@
 
   function describeEffect(upgrade, level, effects) {
     const star = getStarMultiplier();
+    const firework = getFireworkMultiplier();
     if (upgrade.type === 'click') {
-      const each = upgrade.power * star * effects.clickMultiplier;
+      const each = upgrade.power * star * firework * effects.clickMultiplier;
       return 'Cada nível: +' + formatPower(each) + ' por clique. Total: +' + formatPower(each * level) + '.';
     }
-    const each = upgrade.power * star * effects.autoMultiplier;
+    const each = upgrade.power * star * firework * effects.autoMultiplier;
     return 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * level) + ' por segundo.';
   }
 
   function updateCards() {
     const effects = getEffects();
-    const effectsKey = getStarMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier;
+    const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier;
     let anyAffordable = false;
     UPGRADES.forEach(function (upgrade) {
       const card = cards[upgrade.id];
@@ -423,7 +445,7 @@
       card.key = key;
       card.item.hidden = !unlocked;
       card.level.textContent = 'Nível ' + owned;
-      const each = upgrade.power * getStarMultiplier() * effects.autoMultiplier;
+      const each = upgrade.power * getStarMultiplier() * getFireworkMultiplier() * effects.autoMultiplier;
       card.effect.textContent = 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * owned) + ' por segundo.';
       card.item.classList.toggle('is-affordable', affordable);
       card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
@@ -589,6 +611,12 @@
     if (!introDone || state.prestigeAnnounced || state.total < PRESTIGE.goal) return;
     state.prestigeAnnounced = true;
     announce('Prestígio desbloqueado. A Noite de Natal já está disponível na aba Estrelas de Natal.');
+  }
+
+  function checkNewYearAvailability(silent) {
+    if (!state.newYearUnlocked || state.newYearAnnounced || !getNewYearInfo().available) return;
+    state.newYearAnnounced = true;
+    if (!silent) announce('Véspera de Ano Novo desbloqueada. A troca por Fogos de Artifício já está disponível na aba Estrelas de Natal.');
   }
 
   function checkProgress(silent) {
@@ -787,9 +815,30 @@
 
   function renderPrestige() {
     const info = getPrestigeInfo();
+    const newYearInfo = getNewYearInfo();
+    const newYearVisible = state.newYearUnlocked;
     setText(els.starsBalance, 'stars-balance', formatNumber(state.stars));
     setText(els.starsBonus, 'stars-bonus', formatBonus(state.starsEarned));
     setText(els.christmasCount, 'christmas-count', formatNumber(state.christmases));
+    els.newYearStats.hidden = !newYearVisible;
+    els.fireworkBonusStats.hidden = !newYearVisible;
+    els.newYearCountStats.hidden = !newYearVisible;
+    els.newYearCard.hidden = !newYearVisible;
+    if (newYearVisible) {
+      setText(els.fireworksBalance, 'fireworks-balance', formatNumber(state.fireworks));
+      setText(els.fireworkBonus, 'firework-bonus', '+' + formatNumber((getFireworkMultiplier() - 1) * 100) + '%');
+      setText(els.newYearCount, 'new-year-count', formatNumber(state.newYears));
+      setText(els.newYearGoalText, 'new-year-goal', 'Brinquedos prontos nesta temporada: ' + formatNumber(state.totalToys) + '. Meta para a Véspera de Ano Novo: ' + formatNumber(TF.NEW_YEAR.goal) + '.');
+      if (newYearInfo.available) {
+        setText(els.newYearGainText, 'new-year-gain', 'Se você celebrar agora, ganha ' + formatNumber(newYearInfo.gain) + ' Fogos de Artifício.');
+        setText(els.newYearNextText, 'new-year-next', 'Próximo Fogo: faltam ' + formatNumber(newYearInfo.missing) + ' brinquedos prontos.');
+      } else {
+        setText(els.newYearGainText, 'new-year-gain', 'Ao chegar na meta, você ganha ' + formatNumber(TF.getFireworksForTotal(TF.NEW_YEAR.goal)) + ' Fogo de Artifício.');
+        setText(els.newYearNextText, 'new-year-next', 'Faltam ' + formatNumber(newYearInfo.missing) + ' brinquedos prontos para liberar a Véspera de Ano Novo.');
+      }
+      els.newYearFill.style.width = newYearInfo.progress.toFixed(1) + '%';
+      els.newYearButton.setAttribute('aria-disabled', newYearInfo.available ? 'false' : 'true');
+    }
     setText(els.prestigeGoalText, 'prestige-goal',
       'Presentes embrulhados nesta temporada: ' + formatNumber(state.total) + '. Meta para a Noite de Natal: ' + formatNumber(PRESTIGE.goal) + '.');
     if (info.available) {
@@ -807,11 +856,11 @@
     els.prestigeFill.style.width = info.progress.toFixed(1) + '%';
     els.prestigeButton.setAttribute('aria-disabled', info.available ? 'false' : 'true');
     // The shop stays hidden (so its buttons are not focusable or readable) until the first Christmas is celebrated.
-    const shopUnlocked = state.christmases >= 1;
+    const shopUnlocked = state.christmases >= 1 || state.newYearUnlocked;
     els.starShopLocked.hidden = shopUnlocked;
     els.starList.hidden = !shopUnlocked;
     const anyStarAffordable = shopUnlocked ? updateStarCards() : false;
-    els.starsBadge.hidden = !(info.available || anyStarAffordable);
+    els.starsBadge.hidden = !(info.available || anyStarAffordable || (newYearVisible && newYearInfo.available));
   }
 
   function renderAll() {
@@ -926,7 +975,38 @@
     saveState();
     announce('Noite de Natal celebrada. Você ganhou ' + starsLabel(gain, true) + ' e agora tem ' + formatNumber(state.stars, true) +
       ' para gastar. Bônus de produção: ' + spokenBonus(state.starsEarned) + '. Natais celebrados: ' + formatNumber(state.christmases, true) +
-      '. A oficina recomeçou do zero.' + (state.christmases === 1 ? ' A Loja de Estrelas foi liberada na aba Estrelas de Natal.' : ''));
+      '. A oficina recomeçou do zero.' + (state.newYears === 0 && state.christmases === 1 ? ' A Loja de Estrelas foi liberada na aba Estrelas de Natal.' : ''));
+  }
+
+  function performNewYear() {
+    const info = getNewYearInfo();
+    if (info.gain < 1) return;
+    state.fireworks += info.gain;
+    state.fireworksEarned += info.gain;
+    state.newYears += 1;
+    state.gifts = 0;
+    state.total = 0;
+    UPGRADES.forEach(function (upgrade) { state.owned[upgrade.id] = 0; state.unlocked[upgrade.id] = false; });
+    state.milestoneIndex = 0;
+    state.pendingChests = 0;
+    state.chestMilestones = [];
+    state.seasonClickBonus = 0;
+    state.seasonAutoBonus = 0;
+    TOY_UPGRADES.forEach(function (upgrade) { state.toyOwned[upgrade.id] = 0; toyUnlockAnnounced[upgrade.id] = false; });
+    state.toys = 0;
+    state.totalToys = 0;
+    state.stars = 0;
+    state.starsEarned = 0;
+    state.christmases = 0;
+    PRESTIGE_UPGRADES.forEach(function (upgrade) { state.prestigeUpgrades[upgrade.id] = 0; });
+    resetViewCaches();
+    checkProgress(true);
+    audio.playPrestige();
+    renderAll();
+    saveState();
+    announce('Véspera de Ano Novo celebrada. Você ganhou ' + formatNumber(info.gain, true) + ' Fogos de Artifício e agora tem ' +
+      formatNumber(state.fireworks, true) + '. Seu multiplicador total é ' + formatNumber(getFireworkMultiplier(), true, 2) +
+      ' vezes. A jornada natalina recomeçou do zero.');
   }
 
   function onPrestigeClick() {
@@ -961,6 +1041,34 @@
     if (els.prestigeDialog.returnValue !== 'confirm') announce('Cancelado. Nada foi alterado na oficina.');
   }
 
+  function onNewYearClick() {
+    const info = getNewYearInfo();
+    if (!info.available) {
+      announce('A Véspera de Ano Novo ainda não está disponível. Faltam ' + formatNumber(info.missing, true) + ' brinquedos prontos.');
+      return;
+    }
+    const dialog = els.newYearDialog;
+    if (typeof dialog.showModal !== 'function') {
+      if (window.confirm('Celebrar a Véspera de Ano Novo? Você ganhará ' + formatNumber(info.gain) + ' Fogos de Artifício e reiniciará toda a jornada.')) performNewYear();
+      return;
+    }
+    els.newYearDialogGain.textContent = 'Você vai receber ' + formatNumber(info.gain, true) + ' Fogos de Artifício. Seu multiplicador total passa de ' +
+      formatNumber(getFireworkMultiplier(), true, 2) + ' para ' + formatNumber(TF.getFireworkBonus(state.fireworksEarned + info.gain), true, 2) + ' vezes.';
+    dialog.returnValue = '';
+    dialog.showModal();
+    els.newYearCancel.focus();
+  }
+
+  function confirmNewYear() {
+    els.newYearDialog.close('confirm');
+    performNewYear();
+  }
+
+  function onNewYearDialogClose() {
+    els.newYearButton.focus();
+    if (els.newYearDialog.returnValue !== 'confirm') announce('Cancelado. Nada foi alterado na jornada.');
+  }
+
   /* ---------- Welcome-back banner ---------- */
 
   function showOfflineNotice(earned, toyEarned, awaySeconds) {
@@ -986,6 +1094,7 @@
       state.toys += toyEarned;
       state.totalToys += toyEarned;
       checkProgress(true);
+      checkNewYearAvailability(Boolean(silentAchievements));
       checkAchievements(Boolean(silentAchievements));
       if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
         showOfflineNotice(earned, toyEarned, awaySeconds);
@@ -1154,11 +1263,17 @@
       achievementList: byId('achievement-list'),
       starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
       christmasCount: byId('christmas-count'), bonusPerStar: byId('bonus-per-star'),
+      newYearStats: byId('new-year-stats'), fireworkBonusStats: byId('firework-bonus-stats'), newYearCountStats: byId('new-year-count-stats'),
+      fireworksBalance: byId('fireworks-balance'), fireworkBonus: byId('firework-bonus'), newYearCount: byId('new-year-count'),
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
       prestigeNextText: byId('prestige-next-text'), prestigeFill: byId('prestige-fill'),
       prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), starShopLocked: byId('star-shop-locked'),
       prestigeDialog: byId('prestige-dialog'), prestigeDialogGain: byId('prestige-dialog-gain'),
       prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
+      newYearCard: byId('new-year-card'), newYearGoalText: byId('new-year-goal-text'), newYearGainText: byId('new-year-gain-text'),
+      newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
+      newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
+      newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
       offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
       snowstormStatus: byId('snowstorm-status'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
@@ -1192,6 +1307,10 @@
     els.prestigeCancel.addEventListener('click', function () { els.prestigeDialog.close('cancel'); });
     els.prestigeConfirm.addEventListener('click', confirmPrestige);
     els.prestigeDialog.addEventListener('close', onPrestigeDialogClose);
+    els.newYearButton.addEventListener('click', onNewYearClick);
+    els.newYearCancel.addEventListener('click', function () { els.newYearDialog.close('cancel'); });
+    els.newYearConfirm.addEventListener('click', confirmNewYear);
+    els.newYearDialog.addEventListener('close', onNewYearDialogClose);
     els.chestAlertButton.addEventListener('click', openChestDialog);
     els.chestOpenButton.addEventListener('click', revealChestReward);
     els.chestCloseButton.addEventListener('click', function () { els.chestDialog.close('continue'); });
@@ -1209,7 +1328,7 @@
 
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (els.prestigeDialog.open) return;
+      if (els.prestigeDialog.open || els.newYearDialog.open) return;
       const tag = event.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (event.key === 's' || event.key === 'S') {
@@ -1254,6 +1373,7 @@
     buildStarCards();
     buildAchievementCards();
     checkProgress(true);
+    checkNewYearAvailability(true);
     checkAchievements(true);
     applyFont();
     renderMute();
@@ -1292,6 +1412,7 @@
         if (toyRate > 0) {
           state.toys += toyRate * seconds;
           state.totalToys += toyRate * seconds;
+          checkNewYearAvailability(false);
         }
         if (dailyClaimed) saveState();
       }

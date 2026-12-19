@@ -85,6 +85,9 @@
         <p>Estrelas para gastar: <span id="stars-balance" class="stat-value">0</span></p>
         <p>Bônus permanente de produção: <span id="stars-bonus" class="stat-value">+0%</span></p>
         <p>Natais celebrados: <span id="christmas-count" class="stat-value">0</span></p>
+        <p id="new-year-stats" hidden>Fogos de Artifício: <span id="fireworks-balance" class="stat-value">0</span></p>
+        <p id="firework-bonus-stats" hidden>Bônus de Fogos: <span id="firework-bonus" class="stat-value">+0%</span></p>
+        <p id="new-year-count-stats" hidden>Viradas celebradas: <span id="new-year-count" class="stat-value">0</span></p>
         <p class="card-note">Gastar Estrelas na loja não diminui o seu bônus.</p>
       </div>
 
@@ -102,6 +105,22 @@
           <div class="bar" aria-hidden="true"><div id="prestige-fill" class="bar-fill bar-fill-gold"></div></div>
         </div>
         <button type="button" id="prestige-button" class="prestige-button" aria-disabled="true" aria-describedby="prestige-status">Entregar Presentes e Reiniciar Oficina</button>
+      </div>
+
+      <div id="new-year-card" class="card prestige-card" hidden>
+        <h3 class="card-title">Véspera de Ano Novo</h3>
+        <p>Troque os brinquedos prontos desta temporada por Fogos de Artifício permanentes e recomece toda a jornada natalina.</p>
+        <ul class="prestige-list">
+          <li>Você perde: presentes, melhorias da oficina, marcos, baús, brinquedos prontos, melhorias da Loja de Estrelas e Estrelas de Natal.</li>
+          <li>Você mantém: Fogos de Artifício, conquistas, contadores vitalícios, configurações e o presente diário.</li>
+        </ul>
+        <div id="new-year-status" class="prestige-status">
+          <p id="new-year-goal-text"></p>
+          <p id="new-year-gain-text" class="prestige-gain"></p>
+          <p id="new-year-next-text"></p>
+          <div class="bar" aria-hidden="true"><div id="new-year-fill" class="bar-fill bar-fill-gold"></div></div>
+        </div>
+        <button type="button" id="new-year-button" class="prestige-button" aria-disabled="true" aria-describedby="new-year-status">Celebrar Véspera de Ano Novo</button>
       </div>
 
       <h2 class="section-title">Loja de Estrelas</h2>
@@ -172,6 +191,19 @@
     <div class="dialog-actions">
       <button type="button" id="prestige-cancel-button" class="ctrl-button" autofocus>Cancelar</button>
       <button type="button" id="prestige-confirm-button" class="ctrl-button primary-button">Sim, entregar e reiniciar</button>
+    </div>
+  </dialog>
+
+  <dialog id="new-year-dialog" class="dialog" aria-labelledby="new-year-dialog-title" aria-describedby="new-year-dialog-desc">
+    <h2 id="new-year-dialog-title" class="dialog-title">Celebrar a Véspera de Ano Novo?</h2>
+    <div id="new-year-dialog-desc" class="dialog-desc">
+      <p id="new-year-dialog-gain"></p>
+      <p>Você perde: presentes, melhorias da oficina, marcos, baús pendentes, brinquedos prontos, Estrelas de Natal e a Loja de Estrelas, incluindo seus descontos e outras melhorias permanentes.</p>
+      <p>Você mantém: Fogos de Artifício, o bônus de Fogos, conquistas, contadores vitalícios, configurações e o presente diário.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="new-year-cancel-button" class="ctrl-button" autofocus>Cancelar</button>
+      <button type="button" id="new-year-confirm-button" class="ctrl-button primary-button">Sim, celebrar e reiniciar</button>
     </div>
   </dialog>
 
