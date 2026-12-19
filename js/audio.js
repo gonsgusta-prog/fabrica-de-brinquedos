@@ -3,7 +3,9 @@
 (function () {
   const TF = (window.ToyFactory = window.ToyFactory || {});
   let audioContext = null;
+  let masterGain = null;
   let isMuted = false;
+  let volume = 1;
   let noiseBuffer = null;
   let lastWrapTime = 0;
 
@@ -13,6 +15,11 @@
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtor) return null;
       try { audioContext = new AudioCtor(); } catch (error) { return null; }
+    }
+    if (!masterGain) {
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = volume;
+      masterGain.connect(audioContext.destination);
     }
     if (audioContext.state === 'suspended') audioContext.resume();
     return audioContext;
@@ -27,7 +34,7 @@
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(settings.volume, start + settings.attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.connect(gain).connect(masterGain);
     oscillator.start(start);
     oscillator.stop(start + duration + 0.05);
   }
@@ -56,7 +63,7 @@
     filter.Q.value = 1.2;
     gain.gain.setValueAtTime(0.2, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
-    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.connect(filter).connect(gain).connect(masterGain);
     source.start(start);
     playTone(760, start, 0.06, { type: 'triangle', volume: 0.05 });
   }
@@ -125,7 +132,7 @@
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.connect(filter).connect(gain).connect(masterGain);
     source.start(start);
 
     const notes = isRare ? [659.25, 830.61, 1046.5] : [659.25, 783.99];
@@ -138,6 +145,10 @@
 
   TF.audio = {
     setMuted: function (value) { isMuted = Boolean(value); },
+    setVolume: function (value) {
+      volume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
+      if (masterGain) masterGain.gain.setTargetAtTime(volume, audioContext.currentTime, 0.01);
+    },
     isMuted: function () { return isMuted; },
     playWrap: playWrap,
     playBuy: playBuy,

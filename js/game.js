@@ -37,7 +37,7 @@
     PRESTIGE_UPGRADES.forEach(function (upgrade) { prestigeUpgrades[upgrade.id] = 0; });
     return {
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, milestoneIndex: 0,
-      muted: false, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
+      muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
       pendingChests: 0, chestMilestones: [], seasonClickBonus: 0, seasonAutoBonus: 0
@@ -221,6 +221,7 @@
       next.total = Math.max(safe(data.total, 0), next.gifts);
       next.milestoneIndex = Math.min(safeInt(data.milestoneIndex, 0), MILESTONES.length);
       next.muted = data.muted === true;
+      next.volume = Math.min(100, safeInt(data.volume, 100));
       next.fontStep = data.version >= 2
         ? Math.min(safeInt(data.fontStep, DEFAULT_FONT_STEP), FONT_STEPS.length - 1)
         : DEFAULT_FONT_STEP;
@@ -737,6 +738,10 @@
     els.muteButton.textContent = state.muted ? 'Mudo: sim' : 'Mudo: não';
   }
 
+  function renderVolume() {
+    els.volumeLabel.textContent = 'Volume: ' + state.volume + '%';
+  }
+
   function toggleMute() {
     state.muted = !state.muted;
     audio.setMuted(state.muted);
@@ -745,8 +750,21 @@
     saveState();
   }
 
+  function changeVolume(delta) {
+    const next = Math.min(100, Math.max(0, state.volume + delta));
+    if (next === state.volume) {
+      announce(delta > 0 ? 'Volume máximo.' : 'Volume mínimo.');
+      return;
+    }
+    state.volume = next;
+    audio.setVolume(state.volume / 100);
+    renderVolume();
+    announce('Volume: ' + state.volume + ' por cento.');
+    saveState();
+  }
+
   function resetProgress() {
-    const keep = { muted: state.muted, fontStep: state.fontStep };
+    const keep = { muted: state.muted, volume: state.volume, fontStep: state.fontStep };
     try {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(LEGACY_BACKUP_KEY);
@@ -754,6 +772,7 @@
     } catch (error) { /* ignore */ }
     state = createDefaultState();
     state.muted = keep.muted;
+    state.volume = keep.volume;
     state.fontStep = keep.fontStep;
     resetViewCaches();
     checkProgress(true);
@@ -812,7 +831,8 @@
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
       milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
       fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
-      muteButton: byId('mute-button'), statusButton: byId('status-button'),
+      muteButton: byId('mute-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
+      volumeUp: byId('volume-up-button'), statusButton: byId('status-button'),
       resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
       resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
       tabs: Array.from(document.querySelectorAll('[role="tab"]')),
@@ -861,6 +881,8 @@
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });
     els.muteButton.addEventListener('click', toggleMute);
+    els.volumeDown.addEventListener('click', function () { changeVolume(-25); });
+    els.volumeUp.addEventListener('click', function () { changeVolume(25); });
     els.statusButton.addEventListener('click', announceStatus);
     els.resetButton.addEventListener('click', function () { els.resetConfirm.hidden = false; els.resetNo.focus(); });
     els.resetNo.addEventListener('click', function () { els.resetConfirm.hidden = true; els.resetButton.focus(); });
@@ -901,11 +923,13 @@
     cacheElements();
     loadState();
     audio.setMuted(state.muted);
+    audio.setVolume(state.volume / 100);
     buildUpgradeCards();
     buildStarCards();
     checkProgress(true);
     applyFont();
     renderMute();
+    renderVolume();
     els.bonusPerStar.textContent = Math.round(PRESTIGE.bonusPerStar * 100) + '%';
 
     // Offline production: always credited; the notice only appears for a real absence.
