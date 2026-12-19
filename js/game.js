@@ -53,11 +53,28 @@
       const rounded = places ? Math.round(value * Math.pow(10, places)) / Math.pow(10, places) : Math.floor(value);
       return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: places }).format(rounded);
     }
-    const units = [[1e12, 'tri', 'trilhão', 'trilhões'], [1e9, 'bi', 'bilhão', 'bilhões'], [1e6, 'mi', 'milhão', 'milhões']];
+    if (value > 1e18) {
+      const exponent = Math.floor(Math.log10(value));
+      const coefficient = value / Math.pow(10, exponent);
+      const coefficientText = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(coefficient);
+      return spoken
+        ? coefficientText + ' vezes 10 elevado a ' + exponent
+        : coefficientText + 'e' + exponent;
+    }
+    const units = [
+      [1e18, 'qui', 'quintilhão', 'quintilhões'],
+      [1e15, 'qua', 'quatrilhão', 'quatrilhões'],
+      [1e12, 'tri', 'trilhão', 'trilhões'],
+      [1e9, 'bi', 'bilhão', 'bilhões'],
+      [1e6, 'mi', 'milhão', 'milhões']
+    ];
     for (let i = 0; i < units.length; i += 1) {
       if (value >= units[i][0]) {
-        const text = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value / units[i][0]);
-        return text + ' ' + (spoken ? (text === '1' ? units[i][2] : units[i][3]) : units[i][1]);
+        const amount = value / units[i][0];
+        const promote = i > 0 && units[i][0] >= 1e12 && Math.round(amount * 100) / 100 >= 1000;
+        const unit = promote ? units[i - 1] : units[i];
+        const text = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value / unit[0]);
+        return text + ' ' + (spoken ? (text === '1' ? unit[2] : unit[3]) : unit[1]);
       }
     }
     return String(value);
