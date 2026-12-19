@@ -19,12 +19,19 @@
     { id: 'toy-printer', type: 'auto', name: 'Impressora de Brinquedos', description: 'Imprime bonecas, bolas e blocos de montar.', baseCost: 12000, costGrowth: 1.15, power: 47, unlockAt: 6000 },
     { id: 'train-workshop', type: 'auto', name: 'Oficina de Trens', description: 'Trens de madeira saem prontos e embalados.', baseCost: 130000, costGrowth: 1.15, power: 260, unlockAt: 65000 },
     { id: 'cargo-sleigh', type: 'auto', name: 'Trenó de Carga', description: 'Entrega e traz mais material para a oficina.', baseCost: 1400000, costGrowth: 1.15, power: 1400, unlockAt: 700000 },
-    { id: 'north-pole-factory', type: 'auto', name: 'Fábrica do Polo Norte', description: 'Um galpão inteiro de embrulhos sem parar.', baseCost: 20000000, costGrowth: 1.15, power: 7800, unlockAt: 10000000 }
+    { id: 'north-pole-factory', type: 'auto', name: 'Fábrica do Polo Norte', description: 'Um galpão inteiro de embrulhos sem parar.', baseCost: 20000000, costGrowth: 1.15, power: 7800, unlockAt: 10000000 },
+    { id: 'aurora-ribbon', type: 'click', name: 'Fita de Aurora Boreal', description: 'Uma fita luminosa dança sobre cada pacote como o céu do Norte.', baseCost: 1400000000, costGrowth: 2.0, power: 220000, unlockAt: 700000000 },
+    { id: 'eternal-ice-scissors', type: 'click', name: 'Tesoura de Gelo Eterno', description: 'Corta qualquer papel com a precisão gelada do inverno eterno.', baseCost: 18000000000, costGrowth: 2.05, power: 1300000, unlockAt: 9000000000 },
+    { id: 'christmas-spirit-touch', type: 'click', name: 'Toque do Espírito Natalino', description: 'Um toque cheio de magia deixa cada embrulho pronto para o Natal.', baseCost: 240000000000, costGrowth: 2.1, power: 7500000, unlockAt: 120000000000 },
+    { id: 'elf-village', type: 'auto', name: 'Aldeia dos Duendes', description: 'Uma aldeia inteira trabalha em harmonia para embrulhar presentes.', baseCost: 300000000, costGrowth: 1.15, power: 44000, unlockAt: 150000000 },
+    { id: 'express-reindeer', type: 'auto', name: 'Renas Mensageiras Expressas', description: 'Renas velozes levam materiais e trazem embrulhos sem parar.', baseCost: 4500000000, costGrowth: 1.15, power: 260000, unlockAt: 2200000000 },
+    { id: 'orbital-christmas-factory', type: 'auto', name: 'Fábrica Orbital de Natal', description: 'Uma estação no céu produz presentes para toda a Terra.', baseCost: 70000000000, costGrowth: 1.15, power: 1500000, unlockAt: 35000000000 }
   ];
 
   TF.MILESTONES = [
     100, 500, 1000, 5000, 25000, 100000, 500000, 1000000,
-    5000000, 25000000, 100000000, 500000000, 1000000000, 10000000000, 100000000000, 1000000000000
+    5000000, 25000000, 100000000, 500000000, 1000000000, 10000000000, 100000000000, 1000000000000,
+    1e13, 1e14, 1e15
   ];
 
   // costMultiplier comes from permanent upgrades (for example 0.85 = 15% discount).
