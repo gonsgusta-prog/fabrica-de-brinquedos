@@ -18,6 +18,7 @@
   const DEFAULT_FONT_STEP = 2;
   const OFFLINE_CAP_SECONDS = 7200;
   const OFFLINE_NOTICE_MIN_SECONDS = 30;
+  const OFFLINE_TICK_THRESHOLD_SECONDS = 5;
 
   const els = {};
   const cards = {};
@@ -664,6 +665,24 @@
     els.offlineBanner.hidden = false;
   }
 
+  // Credits time away using the same rules as the initial welcome-back calculation.
+  // The caller updates lastTick before invoking this function, so the time cannot be credited twice.
+  function creditOfflineProduction(awaySeconds) {
+    const cappedSeconds = Math.min(awaySeconds, OFFLINE_CAP_SECONDS);
+    const earned = getRate() * cappedSeconds * getEffects().offlineEfficiency;
+    let welcomeMessage = '';
+    if (earned >= 1) {
+      state.gifts += earned;
+      state.total += earned;
+      checkProgress(true);
+      if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
+        showOfflineNotice(earned, awaySeconds);
+        welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) + '.';
+      }
+    }
+    return welcomeMessage;
+  }
+
   function focusPanelStart(panel) {
     if (!panel) return;
     const target = panel.querySelector('[data-tab-focus], h2');
@@ -844,7 +863,21 @@
         wrapGift();
       }
     });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) saveState(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        saveState();
+        return;
+      }
+      const now = performance.now();
+      const awaySeconds = (now - lastTick) / 1000;
+      if (awaySeconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
+        lastTick = now;
+        const welcomeMessage = creditOfflineProduction(awaySeconds);
+        if (welcomeMessage) announce(welcomeMessage);
+        renderAll();
+        saveState();
+      }
+    });
     window.addEventListener('pagehide', saveState);
   }
 
@@ -861,17 +894,7 @@
 
     // Offline production: always credited; the notice only appears for a real absence.
     const awaySeconds = Math.max(0, (Date.now() - state.savedAt) / 1000);
-    const earned = getRate() * Math.min(awaySeconds, OFFLINE_CAP_SECONDS) * getEffects().offlineEfficiency;
-    let welcomeMessage = '';
-    if (earned >= 1) {
-      state.gifts += earned;
-      state.total += earned;
-      checkProgress(true);
-      if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
-        showOfflineNotice(earned, awaySeconds);
-        welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) + '.';
-      }
-    }
+    const welcomeMessage = creditOfflineProduction(awaySeconds);
     // One combined announcement. It also covers saves that were already past the prestige goal.
     setTimeout(function () {
       if (welcomeMessage) announce(welcomeMessage);
@@ -881,12 +904,19 @@
 
     renderAll();
     bindEvents();
+    lastTick = performance.now();
     setInterval(function () {
       const now = performance.now();
-      const seconds = Math.min((now - lastTick) / 1000, 60);
+      const seconds = (now - lastTick) / 1000;
       lastTick = now;
-      const rate = getRate();
-      if (rate > 0) addGifts(rate * seconds);
+      if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
+        const welcomeMessage = creditOfflineProduction(seconds);
+        if (welcomeMessage) announce(welcomeMessage);
+        saveState();
+      } else {
+        const rate = getRate();
+        if (rate > 0) addGifts(rate * seconds);
+      }
       renderAll();
     }, 100);
     setInterval(saveState, 5000);
