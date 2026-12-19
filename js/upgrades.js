@@ -39,4 +39,10 @@
     const multiplier = Number.isFinite(costMultiplier) && costMultiplier > 0 ? costMultiplier : 1;
     return Math.max(1, Math.ceil(upgrade.baseCost * Math.pow(upgrade.costGrowth, owned) * multiplier));
   };
+
+  TF.TOY_UPGRADES = [
+    { id: 'paint-bench', name: 'Bancada de Pintura', description: 'Pinta cada brinquedo com as cores alegres do Natal.', baseCost: 25000, costGrowth: 1.25, power: 1, unlockAt: 10000 },
+    { id: 'assembly-line', name: 'Linha de Montagem', description: 'Monta brinquedos em série com precisão de duende.', baseCost: 800000, costGrowth: 1.25, power: 15, unlockAt: 400000 },
+    { id: 'test-warehouse', name: 'Galpão de Testes', description: 'Testa cada brinquedo antes de enviá-lo para a grande noite.', baseCost: 25000000, costGrowth: 1.25, power: 180, unlockAt: 12000000 }
+  ];
 })();

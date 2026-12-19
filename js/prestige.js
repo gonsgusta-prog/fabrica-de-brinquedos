@@ -30,6 +30,21 @@
     return 1 + BONUS_PER_STAR * starsEarned;
   };
 
+  TF.NEW_YEAR = { goal: 20000, bonusPerFirework: 1 };
+
+  TF.getFireworksForTotal = function (totalToys) {
+    if (!Number.isFinite(totalToys) || totalToys < TF.NEW_YEAR.goal) return 0;
+    return Math.floor(Math.sqrt(totalToys / TF.NEW_YEAR.goal));
+  };
+
+  TF.getTotalForFireworks = function (fireworks) {
+    return TF.NEW_YEAR.goal * fireworks * fireworks;
+  };
+
+  TF.getFireworkBonus = function (fireworksEarned) {
+    return 1 + TF.NEW_YEAR.bonusPerFirework * fireworksEarned;
+  };
+
   function percent(value) { return Math.round(value * 100); }
 
   // effectKey: which field of getPrestigeEffects() the upgrade changes (each level adds perLevel).

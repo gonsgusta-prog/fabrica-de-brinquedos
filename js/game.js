@@ -3,6 +3,7 @@
 (function () {
   const TF = window.ToyFactory;
   const UPGRADES = TF.UPGRADES;
+  const TOY_UPGRADES = TF.TOY_UPGRADES;
   const MILESTONES = TF.MILESTONES;
   const PRESTIGE = TF.PRESTIGE;
   const PRESTIGE_UPGRADES = TF.PRESTIGE_UPGRADES;
@@ -41,19 +42,22 @@
   function createDefaultState() {
     const owned = {};
     const unlocked = {};
+    const toyOwned = {};
     const prestigeUpgrades = {};
     const achievements = {};
     const achievementsSeen = {};
     UPGRADES.forEach(function (upgrade) { owned[upgrade.id] = 0; unlocked[upgrade.id] = false; });
+    TOY_UPGRADES.forEach(function (upgrade) { toyOwned[upgrade.id] = 0; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { prestigeUpgrades[upgrade.id] = 0; });
     ACHIEVEMENTS.forEach(function (achievement) { achievements[achievement.id] = false; achievementsSeen[achievement.id] = false; });
     return {
-      gifts: 0, total: 0, owned: owned, unlocked: unlocked, milestoneIndex: 0,
+      gifts: 0, total: 0, owned: owned, unlocked: unlocked, toyOwned: toyOwned, toys: 0, totalToys: 0, milestoneIndex: 0,
       muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
       totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
-      pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0
+      pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0,
+      fireworks: 0, fireworksEarned: 0, newYears: 0, newYearUnlocked: false, newYearAnnounced: false
     };
   }
 
@@ -258,6 +262,11 @@
       next.totalClicks = safeInt(data.totalClicks, 0);
       next.chestsOpened = safeInt(data.chestsOpened, 0);
       next.lifetimeGifts = safe(data.lifetimeGifts, next.total);
+      next.toys = safe(data.toys, 0);
+      next.totalToys = Math.max(safe(data.totalToys, 0), next.toys);
+      TOY_UPGRADES.forEach(function (upgrade) {
+        next.toyOwned[upgrade.id] = safeInt(data.toyOwned && data.toyOwned[upgrade.id], 0);
+      });
       next.fontStep = data.version >= 2
         ? Math.min(safeInt(data.fontStep, DEFAULT_FONT_STEP), FONT_STEPS.length - 1)
         : DEFAULT_FONT_STEP;
@@ -270,6 +279,11 @@
       next.stars = safeInt(data.stars, 0);
       next.starsEarned = Math.max(safeInt(data.starsEarned, 0), next.stars);
       next.christmases = safeInt(data.christmases, 0);
+      next.fireworks = safeInt(data.fireworks, 0);
+      next.fireworksEarned = Math.max(safeInt(data.fireworksEarned, 0), next.fireworks);
+      next.newYears = safeInt(data.newYears, 0);
+      next.newYearUnlocked = data.newYearUnlocked === true || next.christmases >= 1;
+      next.newYearAnnounced = data.newYearAnnounced === true;
       next.prestigeAnnounced = data.prestigeAnnounced === true;
       const savedChestMilestones = Array.isArray(data.chestMilestones) ? data.chestMilestones : [];
       next.chestMilestones = savedChestMilestones
