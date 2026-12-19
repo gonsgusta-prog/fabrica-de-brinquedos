@@ -43,6 +43,33 @@
   TF.TOY_UPGRADES = [
     { id: 'paint-bench', name: 'Bancada de Pintura', description: 'Pinta cada brinquedo com as cores alegres do Natal.', baseCost: 25000, costGrowth: 1.25, power: 1, unlockAt: 10000 },
     { id: 'assembly-line', name: 'Linha de Montagem', description: 'Monta brinquedos em série com precisão de duende.', baseCost: 800000, costGrowth: 1.25, power: 15, unlockAt: 400000 },
-    { id: 'test-warehouse', name: 'Galpão de Testes', description: 'Testa cada brinquedo antes de enviá-lo para a grande noite.', baseCost: 25000000, costGrowth: 1.25, power: 180, unlockAt: 12000000 }
+    { id: 'test-warehouse', name: 'Galpão de Testes', description: 'Testa cada brinquedo antes de enviá-lo para a grande noite.', baseCost: 25000000, costGrowth: 1.25, power: 180, unlockAt: 12000000 },
+    { id: 'robot-lab', name: 'Laboratório de Robôs', description: 'Monta brinquedos eletrônicos em alta velocidade.', baseCost: 850000000, costGrowth: 1.28, power: 2200, unlockAt: 400000000 },
+    { id: 'magic-forge', name: 'Forja Mágica do Ártico', description: 'Cria brinquedos raros com o brilho do gelo eterno.', baseCost: 30000000000, costGrowth: 1.30, power: 28000, unlockAt: 15000000000 },
+    { id: 'cosmic-workshop', name: 'Oficina Cósmica', description: 'Envia brinquedos prontos para todos os cantos do planeta.', baseCost: 1200000000000, costGrowth: 1.32, power: 360000, unlockAt: 600000000000 }
   ];
+
+  TF.getBulkUpgradeCost = function (upgrade, owned, count, costMultiplier) {
+    const units = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));
+    let total = 0;
+    for (let index = 0; index < units; index += 1) {
+      const cost = TF.getUpgradeCost(upgrade, owned + index, costMultiplier);
+      total += cost;
+      if (!Number.isFinite(total)) return Number.POSITIVE_INFINITY;
+    }
+    return total;
+  };
+
+  TF.getMaxAffordable = function (upgrade, owned, budget, costMultiplier) {
+    const available = Number.isFinite(budget) && budget > 0 ? budget : 0;
+    let count = 0;
+    let cost = 0;
+    while (count < 1000) {
+      const nextCost = TF.getUpgradeCost(upgrade, owned + count, costMultiplier);
+      if (!Number.isFinite(nextCost) || cost + nextCost > available) break;
+      cost += nextCost;
+      count += 1;
+    }
+    return { count: count, cost: cost };
+  };
 })();

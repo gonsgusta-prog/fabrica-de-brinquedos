@@ -13,16 +13,16 @@
     startingHelperId: 'elf-helper'
   };
 
-  // Stars for one season: floor(sqrt(seasonTotal / goal)).
-  // 5.000 gifts = 1 star, 20.000 = 2, 45.000 = 3, 80.000 = 4 ... (goal * stars squared).
+  // Stars for one season: floor(cbrt(seasonTotal / goal)).
+  // 5.000 gifts = 1 star, 40.000 = 2, 135.000 = 3 ... (goal * stars cubed).
   TF.getStarsForTotal = function (seasonTotal) {
     if (!Number.isFinite(seasonTotal) || seasonTotal < GOAL) return 0;
-    return Math.floor(Math.sqrt(seasonTotal / GOAL));
+    return Math.floor(Math.cbrt(seasonTotal / GOAL));
   };
 
   // Smallest season total that gives at least `stars` stars.
   TF.getTotalForStars = function (stars) {
-    return GOAL * stars * stars;
+    return GOAL * stars * stars * stars;
   };
 
   // Permanent production multiplier. Based on stars EARNED, so spending stars never lowers it.
@@ -30,15 +30,16 @@
     return 1 + BONUS_PER_STAR * starsEarned;
   };
 
-  TF.NEW_YEAR = { goal: 20000, bonusPerFirework: 1 };
+  TF.NEW_YEAR = { goal: 20000, bonusPerFirework: 0.25 };
 
+  // Fogos de Artifício: floor(cbrt(totalToys / goal)); o custo inverso cresce com o cubo.
   TF.getFireworksForTotal = function (totalToys) {
     if (!Number.isFinite(totalToys) || totalToys < TF.NEW_YEAR.goal) return 0;
-    return Math.floor(Math.sqrt(totalToys / TF.NEW_YEAR.goal));
+    return Math.floor(Math.cbrt(totalToys / TF.NEW_YEAR.goal));
   };
 
   TF.getTotalForFireworks = function (fireworks) {
-    return TF.NEW_YEAR.goal * fireworks * fireworks;
+    return TF.NEW_YEAR.goal * fireworks * fireworks * fireworks;
   };
 
   TF.getFireworkBonus = function (fireworksEarned) {

@@ -24,6 +24,11 @@
     { id: 'first-christmas', metric: 'christmases', target: 1, name: 'Noite de Natal', description: 'Celebre seu primeiro Natal na oficina.' },
     { id: 'three-christmases', metric: 'christmases', target: 3, name: 'Tradição Natalina', description: 'Celebre 3 Natais na oficina.' },
     { id: 'first-star', metric: 'starsEarned', target: 1, name: 'Estrela Guia', description: 'Ganhe sua primeira Estrela de Natal.' },
-    { id: 'five-stars', metric: 'starsEarned', target: 5, name: 'Constelação de Natal', description: 'Ganhe 5 Estrelas de Natal ao longo das temporadas.' }
+    { id: 'five-stars', metric: 'starsEarned', target: 5, name: 'Constelação de Natal', description: 'Ganhe 5 Estrelas de Natal ao longo das temporadas.' },
+    { id: 'first-new-year', metric: 'newYears', target: 1, name: 'Feliz Ano Novo', description: 'Celebre sua primeira Véspera de Ano Novo.' },
+    { id: 'three-new-years', metric: 'newYears', target: 3, name: 'Virada de Tradição', description: 'Celebre 3 Vésperas de Ano Novo.' },
+    { id: 'first-firework', metric: 'fireworksEarned', target: 1, name: 'Primeiro Fogo', description: 'Ganhe seu primeiro Fogo de Artifício.' },
+    { id: 'ten-fireworks', metric: 'fireworksEarned', target: 10, name: 'Show de Fogos', description: 'Ganhe 10 Fogos de Artifício ao longo da jornada.' },
+    { id: 'hundred-upgrades', metric: 'upgradesBought', target: 100, name: 'Fábrica Completa', description: 'Compre 100 melhorias na oficina.' }
   ];
 })();

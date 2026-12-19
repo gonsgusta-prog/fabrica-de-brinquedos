@@ -36,6 +36,7 @@
   let snowstormRemaining = 0;
   let snowstormNextIn = 0;
   let toyUnlockAnnounced = {};
+  let buyMode = '1';
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
@@ -188,6 +189,30 @@
 
   function toyCostOf(upgrade, effects) {
     return getUpgradeCost(upgrade, state.toyOwned[upgrade.id], (effects || getEffects()).costMultiplier);
+  }
+
+  function getPurchasePlan(upgrade, owned, budget, effects) {
+    const costMultiplier = (effects || getEffects()).costMultiplier;
+    const requested = buyMode === 'max' ? 0 : Number(buyMode);
+    let result;
+    if (buyMode === 'max') {
+      result = TF.getMaxAffordable(upgrade, owned, budget, costMultiplier);
+    } else {
+      result = {
+        count: requested,
+        cost: TF.getBulkUpgradeCost(upgrade, owned, requested, costMultiplier)
+      };
+    }
+    const canBuy = result.count > 0 && budget >= result.cost;
+    return {
+      count: result.count > 0 ? result.count : 1,
+      cost: result.count > 0 ? result.cost : getUpgradeCost(upgrade, owned, costMultiplier),
+      canBuy: canBuy
+    };
+  }
+
+  function purchaseLabel(plan) {
+    return plan.count + 'x por ' + formatNumber(plan.cost) + ' presentes';
   }
 
   // Everything the Christmas Eve area needs to know about the current season.
@@ -381,26 +406,25 @@
 
   function updateCards() {
     const effects = getEffects();
-    const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier;
+    const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier + '|' + buyMode;
     let anyAffordable = false;
     UPGRADES.forEach(function (upgrade) {
       const card = cards[upgrade.id];
       const owned = state.owned[upgrade.id];
-      const cost = costOf(upgrade, effects);
-      const affordable = state.gifts >= cost;
-      if (affordable && state.unlocked[upgrade.id]) anyAffordable = true;
+      const plan = getPurchasePlan(upgrade, owned, state.gifts, effects);
+      if (plan.canBuy && state.unlocked[upgrade.id]) anyAffordable = true;
       card.item.hidden = !state.unlocked[upgrade.id];
-      const key = owned + '|' + cost + '|' + affordable + '|' + effectsKey;
+      const key = owned + '|' + plan.count + '|' + plan.cost + '|' + plan.canBuy + '|' + effectsKey;
       if (card.key === key) return;
       card.key = key;
       card.level.textContent = 'Nível ' + owned;
       card.effect.textContent = describeEffect(upgrade, owned, effects);
-      card.item.classList.toggle('is-affordable', affordable);
-      card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
-      card.button.textContent = (affordable ? 'Comprar por ' : 'Custa ') + formatNumber(cost) + ' presentes';
-      card.button.setAttribute('aria-label', affordable
-        ? 'Comprar ' + upgrade.name + ' por ' + formatNumber(cost, true) + ' presentes'
-        : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
+      card.item.classList.toggle('is-affordable', plan.canBuy);
+      card.button.setAttribute('aria-disabled', plan.canBuy ? 'false' : 'true');
+      card.button.textContent = (plan.canBuy ? 'Comprar ' : 'Custa ') + purchaseLabel(plan);
+      card.button.setAttribute('aria-label', plan.canBuy
+        ? 'Comprar ' + plan.count + ' unidades de ' + upgrade.name + ' por ' + formatNumber(plan.cost, true) + ' presentes'
+        : upgrade.name + ', ainda indisponível para esta quantidade. Custa ' + plan.count + ' unidades por ' + formatNumber(plan.cost, true) + ' presentes');
     });
     if (updateToyCards(effects, effectsKey)) anyAffordable = true;
     els.upgradeBadge.hidden = !anyAffordable;
@@ -437,10 +461,10 @@
       const card = toyCards[upgrade.id];
       const owned = state.toyOwned[upgrade.id];
       const unlocked = state.total >= upgrade.unlockAt;
-      const cost = toyCostOf(upgrade, effects);
-      const affordable = unlocked && state.gifts >= cost;
+      const plan = getPurchasePlan(upgrade, owned, state.gifts, effects);
+      const affordable = unlocked && plan.canBuy;
       if (affordable) anyAffordable = true;
-      const key = owned + '|' + unlocked + '|' + cost + '|' + affordable + '|' + effectsKey;
+      const key = owned + '|' + unlocked + '|' + plan.count + '|' + plan.cost + '|' + affordable + '|' + effectsKey;
       if (card.key === key) return;
       card.key = key;
       card.item.hidden = !unlocked;
@@ -449,10 +473,10 @@
       card.effect.textContent = 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * owned) + ' por segundo.';
       card.item.classList.toggle('is-affordable', affordable);
       card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
-      card.button.textContent = (affordable ? 'Comprar por ' : 'Custa ') + formatNumber(cost) + ' presentes';
+      card.button.textContent = (affordable ? 'Comprar ' : 'Custa ') + purchaseLabel(plan);
       card.button.setAttribute('aria-label', affordable
-        ? 'Comprar ' + upgrade.name + ' por ' + formatNumber(cost, true) + ' presentes'
-        : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
+        ? 'Comprar ' + plan.count + ' unidades de ' + upgrade.name + ' por ' + formatNumber(plan.cost, true) + ' presentes'
+        : upgrade.name + ', ainda indisponível para esta quantidade. Custa ' + plan.count + ' unidades por ' + formatNumber(plan.cost, true) + ' presentes');
     });
     return anyAffordable;
   }
@@ -512,7 +536,8 @@
 
   function getAchievementValue(metric) {
     if (metric === 'upgradesBought') {
-      return UPGRADES.reduce(function (sum, upgrade) { return sum + state.owned[upgrade.id]; }, 0);
+      const workshopLevels = UPGRADES.reduce(function (sum, upgrade) { return sum + state.owned[upgrade.id]; }, 0);
+      return TOY_UPGRADES.reduce(function (sum, upgrade) { return sum + state.toyOwned[upgrade.id]; }, workshopLevels);
     }
     return state[metric] || 0;
   }
@@ -909,19 +934,19 @@
   function buyUpgrade(id) {
     const upgrade = UPGRADES.find(function (item) { return item.id === id; });
     if (!upgrade) return;
-    const cost = costOf(upgrade);
-    if (state.gifts < cost) {
-      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(cost - state.gifts), true) + ' para comprar ' + upgrade.name + '.');
+    const plan = getPurchasePlan(upgrade, state.owned[id], state.gifts);
+    if (!plan.canBuy) {
+      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(plan.cost - state.gifts), true) + ' para comprar ' + plan.count + ' unidades de ' + upgrade.name + '.');
       return;
     }
-    state.gifts -= cost;
-    state.owned[id] += 1;
+    state.gifts -= plan.cost;
+    state.owned[id] += plan.count;
     checkAchievements(false);
     audio.playBuy();
     const effect = upgrade.type === 'click'
       ? 'Agora cada clique rende ' + formatPower(getClickPower(), true) + '.'
       : 'Produção agora: ' + formatNumber(getRate(), true, 1) + ' por segundo.';
-    announce(upgrade.name + ' comprada. Nível ' + state.owned[id] + '. ' + effect);
+    announce(plan.count + ' unidades de ' + upgrade.name + ' compradas. Nível ' + state.owned[id] + '. ' + effect);
     renderAll();
     saveState();
   }
@@ -929,15 +954,15 @@
   function buyToyUpgrade(id) {
     const upgrade = TOY_UPGRADES.find(function (item) { return item.id === id; });
     if (!upgrade || !state.newYearUnlocked || state.total < upgrade.unlockAt) return;
-    const cost = toyCostOf(upgrade);
-    if (state.gifts < cost) {
-      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(cost - state.gifts), true) + ' para comprar ' + upgrade.name + '.');
+    const plan = getPurchasePlan(upgrade, state.toyOwned[id], state.gifts);
+    if (!plan.canBuy) {
+      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(plan.cost - state.gifts), true) + ' para comprar ' + plan.count + ' unidades de ' + upgrade.name + '.');
       return;
     }
-    state.gifts -= cost;
-    state.toyOwned[id] += 1;
+    state.gifts -= plan.cost;
+    state.toyOwned[id] += plan.count;
     audio.playBuy();
-    announce(upgrade.name + ' comprada. Nível ' + state.toyOwned[id] + '. Produção de brinquedos agora: ' +
+    announce(plan.count + ' unidades de ' + upgrade.name + ' compradas. Nível ' + state.toyOwned[id] + '. Produção de brinquedos agora: ' +
       formatNumber(getToyRate(), true, 1) + ' por segundo.');
     renderAll();
     saveState();
@@ -1171,6 +1196,19 @@
     saveState();
   }
 
+  function changeBuyMode(mode) {
+    if (mode !== '1' && mode !== '10' && mode !== 'max') return;
+    if (buyMode === mode) return;
+    buyMode = mode;
+    els.buyModeButtons.forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.buyMode === buyMode ? 'true' : 'false');
+    });
+    Object.keys(cards).forEach(function (id) { cards[id].key = ''; });
+    Object.keys(toyCards).forEach(function (id) { toyCards[id].key = ''; });
+    renderAll();
+    announce(mode === 'max' ? 'Modo de compra: máximo possível.' : 'Modo de compra: ' + mode + ' por vez.');
+  }
+
   function resetProgress() {
     const keep = { muted: state.muted, volume: state.volume, fontStep: state.fontStep };
     try {
@@ -1262,6 +1300,7 @@
       tabBar: document.querySelector('.tab-bar'),
       upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
       upgradeBadgeSr: byId('upgrade-badge-sr'),
+      buyModeButtons: Array.from(document.querySelectorAll('[data-buy-mode]')),
       achievementTab: byId('tab-achievements'), achievementBadge: byId('achievement-badge'),
       achievementBadgeSr: byId('achievement-badge-sr'), achievementsCount: byId('achievements-count'),
       achievementList: byId('achievement-list'),
@@ -1325,6 +1364,9 @@
     els.muteButton.addEventListener('click', toggleMute);
     els.volumeDown.addEventListener('click', function () { changeVolume(-25); });
     els.volumeUp.addEventListener('click', function () { changeVolume(25); });
+    els.buyModeButtons.forEach(function (button) {
+      button.addEventListener('click', function () { changeBuyMode(button.dataset.buyMode); });
+    });
     els.statusButton.addEventListener('click', announceStatus);
     els.resetButton.addEventListener('click', function () { els.resetConfirm.hidden = false; els.resetNo.focus(); });
     els.resetNo.addEventListener('click', function () { els.resetConfirm.hidden = true; els.resetButton.focus(); });

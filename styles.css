@@ -56,6 +56,13 @@ body {
 .danger-button { border-color: #FDBA74; color: #FFE4C7; }
 .font-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .font-scale-label { min-width: 3.5rem; text-align: center; font-weight: 800; font-size: 1.2rem; }
+.buy-mode-group { display: flex; flex-wrap: wrap; gap: .5rem; }
+.buy-mode-button {
+  min-height: 2.75rem; min-width: 3.5rem; padding: .4rem .9rem; cursor: pointer;
+  font: inherit; font-weight: 800; color: var(--text); background: #26334F;
+  border: 2px solid var(--control-border); border-radius: .75rem; touch-action: manipulation;
+}
+.buy-mode-button[aria-pressed="true"] { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 .confirm-box { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .confirm-box p { flex-basis: 100%; margin: 0; font-weight: 700; }
 
