@@ -1,0 +1,93 @@
+'use strict';
+
+(function () {
+  const TF = (window.ToyFactory = window.ToyFactory || {});
+
+  // Season total needed to unlock the Christmas Eve reset, and the bonus each star gives.
+  const GOAL = 5000;
+  const BONUS_PER_STAR = 0.1;
+
+  TF.PRESTIGE = {
+    goal: GOAL,
+    bonusPerStar: BONUS_PER_STAR,
+    startingHelperId: 'elf-helper'
+  };
+
+  // Stars for one season: floor(sqrt(seasonTotal / goal)).
+  // 5.000 gifts = 1 star, 20.000 = 2, 45.000 = 3, 80.000 = 4 ... (goal * stars squared).
+  TF.getStarsForTotal = function (seasonTotal) {
+    if (!Number.isFinite(seasonTotal) || seasonTotal < GOAL) return 0;
+    return Math.floor(Math.sqrt(seasonTotal / GOAL));
+  };
+
+  // Smallest season total that gives at least `stars` stars.
+  TF.getTotalForStars = function (stars) {
+    return GOAL * stars * stars;
+  };
+
+  // Permanent production multiplier. Based on stars EARNED, so spending stars never lowers it.
+  TF.getStarBonus = function (starsEarned) {
+    return 1 + BONUS_PER_STAR * starsEarned;
+  };
+
+  function percent(value) { return Math.round(value * 100); }
+
+  // effectKey: which field of getPrestigeEffects() the upgrade changes (each level adds perLevel).
+  TF.PRESTIGE_UPGRADES = [
+    {
+      id: 'workshop-discount', name: 'Contratos de Inverno',
+      description: 'Fornecedores do Polo Norte fazem desconto em toda melhoria da oficina.',
+      effectKey: 'costMultiplier', perLevel: -0.05, baseCost: 2, costGrowth: 1.8, maxLevel: 8,
+      describe: function (level) {
+        return level === 0 ? 'nenhum desconto.' : percent(0.05 * level) + '% de desconto nas melhorias da oficina.';
+      }
+    },
+    {
+      id: 'velvet-gloves', name: 'Luvas de Veludo',
+      description: 'Embrulhar fica mais fácil e cada clique rende mais.',
+      effectKey: 'clickMultiplier', perLevel: 0.25, baseCost: 1, costGrowth: 1.7, maxLevel: 10,
+      describe: function (level) {
+        return level === 0 ? 'nenhum bônus de clique.' : '+' + percent(0.25 * level) + '% de presentes por clique.';
+      }
+    },
+    {
+      id: 'turbo-sleigh', name: 'Trenó Turbinado',
+      description: 'Toda a produção automática da fábrica fica mais rápida.',
+      effectKey: 'autoMultiplier', perLevel: 0.15, baseCost: 3, costGrowth: 1.9, maxLevel: 10,
+      describe: function (level) {
+        return level === 0 ? 'nenhum bônus de produção automática.' : '+' + percent(0.15 * level) + '% de produção automática.';
+      }
+    },
+    {
+      id: 'warm-fireplace', name: 'Lareira Acesa',
+      description: 'A fábrica trabalha melhor enquanto você está fora do jogo.',
+      effectKey: 'offlineEfficiency', perLevel: 0.2, baseCost: 2, costGrowth: 1.8, maxLevel: 5,
+      describe: function (level) {
+        return 'a fábrica produz ' + percent(1 + 0.2 * level) + '% do normal enquanto você está fora.';
+      }
+    },
+    {
+      id: 'apprentice-elves', name: 'Duendes Aprendizes',
+      description: 'Cada temporada já começa com Ajudantes Duende contratados. Ao comprar, os novos ajudantes chegam na hora.',
+      effectKey: 'startingHelpers', perLevel: 5, baseCost: 1, costGrowth: 1.6, maxLevel: 6,
+      describe: function (level) {
+        return level === 0 ? 'nenhum ajudante inicial.' : 'cada temporada começa com ' + (5 * level) + ' Ajudantes Duende.';
+      }
+    }
+  ];
+
+  TF.getPrestigeUpgradeCost = function (upgrade, level) {
+    return Math.ceil(upgrade.baseCost * Math.pow(upgrade.costGrowth, level));
+  };
+
+  // Combines the levels of every permanent upgrade into plain numbers the game can use.
+  TF.getPrestigeEffects = function (levels) {
+    const effects = { costMultiplier: 1, clickMultiplier: 1, autoMultiplier: 1, offlineEfficiency: 1, startingHelpers: 0 };
+    TF.PRESTIGE_UPGRADES.forEach(function (upgrade) {
+      const raw = levels && levels[upgrade.id];
+      const level = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), upgrade.maxLevel) : 0;
+      effects[upgrade.effectKey] += upgrade.perLevel * level;
+    });
+    return effects;
+  };
+})();

@@ -1,0 +1,101 @@
+'use strict';
+
+(function () {
+  const TF = (window.ToyFactory = window.ToyFactory || {});
+  let audioContext = null;
+  let isMuted = false;
+  let noiseBuffer = null;
+  let lastWrapTime = 0;
+
+  function ensureContext() {
+    if (isMuted) return null;
+    if (!audioContext) {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      try { audioContext = new AudioCtor(); } catch (error) { return null; }
+    }
+    if (audioContext.state === 'suspended') audioContext.resume();
+    return audioContext;
+  }
+
+  function playTone(frequency, start, duration, options) {
+    const settings = Object.assign({ type: 'sine', volume: 0.12, attack: 0.01 }, options);
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = settings.type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(settings.volume, start + settings.attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.05);
+  }
+
+  function getNoiseBuffer() {
+    if (!noiseBuffer) {
+      const length = Math.floor(audioContext.sampleRate * 0.1);
+      noiseBuffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+    }
+    return noiseBuffer;
+  }
+
+  function playWrap() {
+    const now = performance.now();
+    if (now - lastWrapTime < 40 || !ensureContext()) return;
+    lastWrapTime = now;
+    const start = audioContext.currentTime;
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = getNoiseBuffer();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3200;
+    filter.Q.value = 1.2;
+    gain.gain.setValueAtTime(0.2, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
+    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.start(start);
+    playTone(760, start, 0.06, { type: 'triangle', volume: 0.05 });
+  }
+
+  function playBuy() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [1046.5, 1318.5, 1568].forEach(function (frequency, index) {
+      const time = start + index * 0.08;
+      const length = index === 2 ? 0.6 : 0.3;
+      playTone(frequency, time, length, { volume: 0.11 });
+      playTone(frequency * 2.76, time, length * 0.5, { volume: 0.025 });
+    });
+  }
+
+  function playMilestone() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [523.25, 659.25, 783.99, 987.77].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.05, 1.6, { type: 'triangle', volume: 0.07, attack: 0.06 });
+    });
+  }
+
+  function playPrestige() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach(function (frequency, index) {
+      const time = start + index * 0.12;
+      playTone(frequency, time, 1.4, { type: 'triangle', volume: 0.07, attack: 0.04 });
+      playTone(frequency * 2.01, time, 0.7, { volume: 0.02 });
+    });
+  }
+
+  TF.audio = {
+    setMuted: function (value) { isMuted = Boolean(value); },
+    isMuted: function () { return isMuted; },
+    playWrap: playWrap,
+    playBuy: playBuy,
+    playMilestone: playMilestone,
+    playPrestige: playPrestige
+  };
+})();

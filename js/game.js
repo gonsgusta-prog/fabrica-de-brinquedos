@@ -1,0 +1,786 @@
+'use strict';
+
+(function () {
+  const TF = window.ToyFactory;
+  const UPGRADES = TF.UPGRADES;
+  const MILESTONES = TF.MILESTONES;
+  const PRESTIGE = TF.PRESTIGE;
+  const PRESTIGE_UPGRADES = TF.PRESTIGE_UPGRADES;
+  const getUpgradeCost = TF.getUpgradeCost;
+  const audio = TF.audio;
+
+  // Same key as older versions on purpose, so existing saves keep loading.
+  const SAVE_KEY = 'toy-factory-save-v1';
+  const LEGACY_BACKUP_KEY = 'toy-factory-save-v1-backup-before-prestige';
+  const UNREADABLE_BACKUP_KEY = 'toy-factory-save-v1-backup-unreadable';
+  const SAVE_VERSION = 3;
+  const FONT_STEPS = [1, 1.125, 1.25, 1.5, 1.75, 2];
+  const DEFAULT_FONT_STEP = 2;
+  const OFFLINE_CAP_SECONDS = 7200;
+  const OFFLINE_NOTICE_MIN_SECONDS = 30;
+
+  const els = {};
+  const cards = {};
+  const starCards = {};
+  const textCache = {};
+  let state = createDefaultState();
+  let announceQueue = [];
+  let announceTimer = null;
+  let lastTick = performance.now();
+  let introDone = false; // the unlock announcement waits for the welcome-back message
+
+  function createDefaultState() {
+    const owned = {};
+    const unlocked = {};
+    const prestigeUpgrades = {};
+    UPGRADES.forEach(function (upgrade) { owned[upgrade.id] = 0; unlocked[upgrade.id] = false; });
+    PRESTIGE_UPGRADES.forEach(function (upgrade) { prestigeUpgrades[upgrade.id] = 0; });
+    return {
+      gifts: 0, total: 0, owned: owned, unlocked: unlocked, milestoneIndex: 0,
+      muted: false, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
+      // Prestige data. These survive a new season.
+      stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false
+    };
+  }
+
+  /* ---------- Formatting ---------- */
+
+  function formatNumber(value, spoken, decimals) {
+    const places = decimals || 0;
+    if (value < 1e6) {
+      const rounded = places ? Math.round(value * Math.pow(10, places)) / Math.pow(10, places) : Math.floor(value);
+      return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: places }).format(rounded);
+    }
+    const units = [[1e12, 'tri', 'trilhão', 'trilhões'], [1e9, 'bi', 'bilhão', 'bilhões'], [1e6, 'mi', 'milhão', 'milhões']];
+    for (let i = 0; i < units.length; i += 1) {
+      if (value >= units[i][0]) {
+        const text = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value / units[i][0]);
+        return text + ' ' + (spoken ? (text === '1' ? units[i][2] : units[i][3]) : units[i][1]);
+      }
+    }
+    return String(value);
+  }
+
+  // Small values keep two decimals now that star bonuses make fractions possible.
+  function formatPower(value, spoken) {
+    return formatNumber(value, spoken, value < 100 ? 2 : 0);
+  }
+
+  function giftsText(amount, spoken) {
+    return formatNumber(amount, spoken) + (Math.floor(amount) === 1 ? ' presente' : ' presentes');
+  }
+
+  function starsLabel(count, spoken) {
+    return formatNumber(count, spoken) + (count === 1 ? ' Estrela de Natal' : ' Estrelas de Natal');
+  }
+
+  function getBonusPercent(starsEarned) {
+    return Math.round(starsEarned * PRESTIGE.bonusPerStar * 100);
+  }
+
+  function formatBonus(starsEarned) {
+    return '+' + formatNumber(getBonusPercent(starsEarned)) + '%';
+  }
+
+  function spokenBonus(starsEarned) {
+    return 'mais ' + formatNumber(getBonusPercent(starsEarned), true) + ' por cento';
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(1, Math.round(seconds));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const unit = function (amount, one, many) { return amount + ' ' + (amount === 1 ? one : many); };
+    const parts = [];
+    if (days) parts.push(unit(days, 'dia', 'dias'));
+    if (hours) parts.push(unit(hours, 'hora', 'horas'));
+    if (minutes && !days) parts.push(unit(minutes, 'minuto', 'minutos'));
+    if (!parts.length) parts.push(unit(total, 'segundo', 'segundos'));
+    return parts.join(' e ');
+  }
+
+  function setText(element, key, text) {
+    if (textCache[key] !== text) { textCache[key] = text; element.textContent = text; }
+  }
+
+  /* ---------- Derived values ---------- */
+
+  function getEffects() {
+    return TF.getPrestigeEffects(state.prestigeUpgrades);
+  }
+
+  function getStarMultiplier() {
+    return TF.getStarBonus(state.starsEarned);
+  }
+
+  function getClickPower() {
+    const base = UPGRADES.reduce(function (sum, upgrade) {
+      return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
+    }, 1);
+    return base * getStarMultiplier() * getEffects().clickMultiplier;
+  }
+
+  function getRate() {
+    const base = UPGRADES.reduce(function (sum, upgrade) {
+      return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
+    }, 0);
+    return base * getStarMultiplier() * getEffects().autoMultiplier;
+  }
+
+  function costOf(upgrade, effects) {
+    return getUpgradeCost(upgrade, state.owned[upgrade.id], (effects || getEffects()).costMultiplier);
+  }
+
+  // Everything the Christmas Eve area needs to know about the current season.
+  function getPrestigeInfo() {
+    const gain = TF.getStarsForTotal(state.total);
+    const currentTarget = gain > 0 ? TF.getTotalForStars(gain) : 0;
+    const nextTarget = TF.getTotalForStars(gain + 1);
+    return {
+      gain: gain,
+      available: gain >= 1,
+      missing: Math.max(0, Math.ceil(nextTarget - state.total)),
+      progress: Math.min(100, Math.max(0, ((state.total - currentTarget) / (nextTarget - currentTarget)) * 100))
+    };
+  }
+
+  /* ---------- Screen reader announcements (live region) ---------- */
+
+  function announce(message) {
+    announceQueue.push(message);
+    if (announceTimer) return;
+    announceTimer = setTimeout(function () {
+      const text = announceQueue.join(' ');
+      announceQueue = [];
+      announceTimer = null;
+      els.liveRegion.textContent = '';
+      setTimeout(function () { els.liveRegion.textContent = text; }, 40);
+    }, 150);
+  }
+
+  // Stars, bonus and prestige status are only spoken once they matter: after the first Christmas or once the goal is reached.
+  function announceStatus() {
+    const info = getPrestigeInfo();
+    let message = 'Você tem ' + formatNumber(state.gifts, true) + ' presentes. Produção: ' +
+      formatNumber(getRate(), true, 1) + ' por segundo. Cada clique rende ' + formatPower(getClickPower(), true) + '.';
+    if (state.christmases > 0 || info.available) {
+      const prestigeText = info.available
+        ? 'Prestígio disponível: se você entregar os presentes agora, ganha ' + starsLabel(info.gain, true) + '.'
+        : 'Prestígio ainda não disponível: faltam ' + formatNumber(info.missing, true) + ' presentes nesta temporada.';
+      message += ' Estrelas de Natal: ' + formatNumber(state.stars, true) + ', com bônus de produção ' + spokenBonus(state.starsEarned) + '. ' +
+        'Natais celebrados: ' + formatNumber(state.christmases, true) + '. ' + prestigeText;
+    }
+    announce(message);
+  }
+
+  /* ---------- Save / load ---------- */
+
+  function saveState() {
+    state.savedAt = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (error) { /* storage unavailable */ }
+  }
+
+  // Keeps one copy of a save made before the prestige update, in case anything goes wrong.
+  function backupLegacySave(raw) {
+    try {
+      if (localStorage.getItem(LEGACY_BACKUP_KEY) === null) localStorage.setItem(LEGACY_BACKUP_KEY, raw);
+    } catch (error) { /* storage unavailable */ }
+  }
+
+  function loadState() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (error) { return; }
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('unreadable save');
+      if (!(data.version >= SAVE_VERSION)) backupLegacySave(raw);
+      const safe = function (value, fallback) { return Number.isFinite(value) && value >= 0 ? value : fallback; };
+      const safeInt = function (value, fallback) { return Math.floor(safe(value, fallback)); };
+      const next = createDefaultState();
+      next.gifts = safe(data.gifts, 0);
+      next.total = Math.max(safe(data.total, 0), next.gifts);
+      next.milestoneIndex = Math.min(safeInt(data.milestoneIndex, 0), MILESTONES.length);
+      next.muted = data.muted === true;
+      next.fontStep = data.version >= 2
+        ? Math.min(safeInt(data.fontStep, DEFAULT_FONT_STEP), FONT_STEPS.length - 1)
+        : DEFAULT_FONT_STEP;
+      next.savedAt = safe(data.savedAt, Date.now());
+      UPGRADES.forEach(function (upgrade) {
+        next.owned[upgrade.id] = safeInt(data.owned && data.owned[upgrade.id], 0);
+        next.unlocked[upgrade.id] = Boolean(data.unlocked && data.unlocked[upgrade.id]);
+      });
+      // Prestige fields: older saves do not have them, so every one falls back to a safe default.
+      next.stars = safeInt(data.stars, 0);
+      next.starsEarned = Math.max(safeInt(data.starsEarned, 0), next.stars);
+      next.christmases = safeInt(data.christmases, 0);
+      next.prestigeAnnounced = data.prestigeAnnounced === true;
+      PRESTIGE_UPGRADES.forEach(function (upgrade) {
+        next.prestigeUpgrades[upgrade.id] = Math.min(upgrade.maxLevel, safeInt(data.prestigeUpgrades && data.prestigeUpgrades[upgrade.id], 0));
+      });
+      state = next;
+    } catch (error) {
+      try { localStorage.setItem(UNREADABLE_BACKUP_KEY, raw); } catch (storageError) { /* ignore */ }
+      state = createDefaultState();
+    }
+  }
+
+  /* ---------- Upgrade cards ---------- */
+
+  function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  function buildUpgradeCards() {
+    els.clickList.textContent = '';
+    els.autoList.textContent = '';
+    UPGRADES.forEach(function (upgrade) {
+      const item = createElement('li', 'upgrade-card');
+      item.dataset.upgradeId = upgrade.id;
+      const head = createElement('div', 'upgrade-head');
+      const name = createElement('h3', 'upgrade-name', upgrade.name);
+      const level = createElement('span', 'upgrade-level');
+      head.append(name, level);
+      const description = createElement('p', 'upgrade-desc', upgrade.description);
+      const effect = createElement('p', 'upgrade-effect');
+      const button = createElement('button', 'upgrade-buy');
+      button.type = 'button';
+      button.dataset.upgradeId = upgrade.id;
+      item.append(head, description, effect, button);
+      (upgrade.type === 'click' ? els.clickList : els.autoList).appendChild(item);
+      cards[upgrade.id] = { item: item, level: level, effect: effect, button: button, key: '' };
+    });
+  }
+
+  function describeEffect(upgrade, level, effects) {
+    const star = getStarMultiplier();
+    if (upgrade.type === 'click') {
+      const each = upgrade.power * star * effects.clickMultiplier;
+      return 'Cada nível: +' + formatPower(each) + ' por clique. Total: +' + formatPower(each * level) + '.';
+    }
+    const each = upgrade.power * star * effects.autoMultiplier;
+    return 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * level) + ' por segundo.';
+  }
+
+  function updateCards() {
+    const effects = getEffects();
+    const effectsKey = getStarMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier;
+    let anyAffordable = false;
+    UPGRADES.forEach(function (upgrade) {
+      const card = cards[upgrade.id];
+      const owned = state.owned[upgrade.id];
+      const cost = costOf(upgrade, effects);
+      const affordable = state.gifts >= cost;
+      if (affordable && state.unlocked[upgrade.id]) anyAffordable = true;
+      card.item.hidden = !state.unlocked[upgrade.id];
+      const key = owned + '|' + cost + '|' + affordable + '|' + effectsKey;
+      if (card.key === key) return;
+      card.key = key;
+      card.level.textContent = 'Nível ' + owned;
+      card.effect.textContent = describeEffect(upgrade, owned, effects);
+      card.item.classList.toggle('is-affordable', affordable);
+      card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
+      card.button.textContent = (affordable ? 'Comprar por ' : 'Custa ') + formatNumber(cost) + ' presentes';
+      card.button.setAttribute('aria-label', affordable
+        ? 'Comprar ' + upgrade.name + ' por ' + formatNumber(cost, true) + ' presentes'
+        : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
+    });
+    els.upgradeBadge.hidden = !anyAffordable;
+  }
+
+  /* ---------- Star shop cards ---------- */
+
+  function buildStarCards() {
+    els.starList.textContent = '';
+    PRESTIGE_UPGRADES.forEach(function (upgrade) {
+      const item = createElement('li', 'upgrade-card star-card');
+      const head = createElement('div', 'upgrade-head');
+      const name = createElement('h3', 'upgrade-name', upgrade.name);
+      const level = createElement('span', 'upgrade-level');
+      head.append(name, level);
+      const description = createElement('p', 'upgrade-desc', upgrade.description);
+      const effect = createElement('p', 'upgrade-effect');
+      const button = createElement('button', 'upgrade-buy');
+      button.type = 'button';
+      button.dataset.starUpgradeId = upgrade.id;
+      item.append(head, description, effect, button);
+      els.starList.appendChild(item);
+      starCards[upgrade.id] = { item: item, level: level, effect: effect, button: button, key: '' };
+    });
+  }
+
+  // Returns true when at least one permanent upgrade can be bought right now.
+  function updateStarCards() {
+    let anyAffordable = false;
+    PRESTIGE_UPGRADES.forEach(function (upgrade) {
+      const card = starCards[upgrade.id];
+      const level = state.prestigeUpgrades[upgrade.id];
+      const maxed = level >= upgrade.maxLevel;
+      const cost = maxed ? 0 : TF.getPrestigeUpgradeCost(upgrade, level);
+      const affordable = !maxed && state.stars >= cost;
+      if (affordable) anyAffordable = true;
+      const key = level + '|' + cost + '|' + affordable;
+      if (card.key === key) return;
+      card.key = key;
+      card.level.textContent = 'Nível ' + level + ' de ' + upgrade.maxLevel;
+      card.effect.textContent = 'Agora: ' + upgrade.describe(level) +
+        (maxed ? ' Nível máximo alcançado.' : ' Próximo nível: ' + upgrade.describe(level + 1));
+      card.item.classList.toggle('is-affordable', affordable);
+      card.item.classList.toggle('is-maxed', maxed);
+      card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
+      if (maxed) {
+        card.button.textContent = 'Nível máximo';
+        card.button.setAttribute('aria-label', upgrade.name + ', nível máximo alcançado');
+      } else {
+        card.button.textContent = (affordable ? 'Comprar por ' : 'Custa ') + starsLabel(cost);
+        card.button.setAttribute('aria-label', affordable
+          ? 'Comprar ' + upgrade.name + ' por ' + starsLabel(cost, true)
+          : upgrade.name + ', ainda indisponível. Custa ' + starsLabel(cost, true));
+      }
+    });
+    return anyAffordable;
+  }
+
+  function buyStarUpgrade(id) {
+    const upgrade = PRESTIGE_UPGRADES.find(function (item) { return item.id === id; });
+    if (!upgrade) return;
+    const level = state.prestigeUpgrades[id];
+    if (level >= upgrade.maxLevel) {
+      announce(upgrade.name + ' já está no nível máximo.');
+      return;
+    }
+    const cost = TF.getPrestigeUpgradeCost(upgrade, level);
+    if (state.stars < cost) {
+      announce('Estrelas insuficientes. Faltam ' + starsLabel(cost - state.stars, true) + ' para comprar ' + upgrade.name + '.');
+      return;
+    }
+    state.stars -= cost;
+    state.prestigeUpgrades[id] = level + 1;
+    // New starting helpers also show up in the current season, so the purchase is never wasted.
+    if (upgrade.effectKey === 'startingHelpers') state.owned[PRESTIGE.startingHelperId] += upgrade.perLevel;
+    audio.playBuy();
+    announce(upgrade.name + ' comprada. Nível ' + (level + 1) + ' de ' + upgrade.maxLevel + '. Agora: ' + upgrade.describe(level + 1) +
+      ' Estrelas restantes: ' + formatNumber(state.stars, true) + '.');
+    renderAll();
+    saveState();
+  }
+
+  /* ---------- Progress ---------- */
+
+  function checkPrestigeUnlock() {
+    if (!introDone || state.prestigeAnnounced || state.total < PRESTIGE.goal) return;
+    state.prestigeAnnounced = true;
+    announce('Prestígio desbloqueado. A Noite de Natal já está disponível na aba Estrelas de Natal.');
+  }
+
+  function checkProgress(silent) {
+    UPGRADES.forEach(function (upgrade) {
+      if (!state.unlocked[upgrade.id] && state.total >= upgrade.unlockAt) {
+        state.unlocked[upgrade.id] = true;
+        if (!silent && upgrade.unlockAt > 0) announce('Novo item disponível: ' + upgrade.name + '.');
+      }
+    });
+    let reached = false;
+    while (state.milestoneIndex < MILESTONES.length && state.total >= MILESTONES[state.milestoneIndex]) {
+      if (!silent) announce('Marco alcançado: ' + formatNumber(MILESTONES[state.milestoneIndex], true) + ' presentes embrulhados.');
+      state.milestoneIndex += 1;
+      reached = true;
+    }
+    if (reached && !silent) audio.playMilestone();
+    if (!silent) checkPrestigeUnlock();
+  }
+
+  function renderProgress() {
+    const next = MILESTONES[state.milestoneIndex];
+    if (next === undefined) {
+      setText(els.milestoneText, 'milestone', 'Todos os marcos alcançados. Feliz Natal!');
+      els.milestoneFill.style.width = '100%';
+    } else {
+      const previous = state.milestoneIndex > 0 ? MILESTONES[state.milestoneIndex - 1] : 0;
+      const percent = Math.min(100, ((state.total - previous) / (next - previous)) * 100);
+      setText(els.milestoneText, 'milestone', 'Próximo marco: ' + formatNumber(next) + ' presentes (faltam ' + formatNumber(Math.ceil(next - state.total)) + ')');
+      els.milestoneFill.style.width = percent.toFixed(1) + '%';
+    }
+
+    const effects = getEffects();
+    let target = null;
+    let targetCost = Infinity;
+    UPGRADES.forEach(function (upgrade) {
+      const cost = costOf(upgrade, effects);
+      if (state.unlocked[upgrade.id] && cost < targetCost) { target = upgrade; targetCost = cost; }
+    });
+    if (target && state.gifts >= targetCost) {
+      setText(els.upgradeText, 'upgrade', 'Melhoria disponível: ' + target.name);
+      els.upgradeFill.style.width = '100%';
+    } else if (target) {
+      setText(els.upgradeText, 'upgrade', 'Próxima melhoria: ' + target.name + ' (faltam ' + formatNumber(Math.ceil(targetCost - state.gifts)) + ')');
+      els.upgradeFill.style.width = Math.max(0, (state.gifts / targetCost) * 100).toFixed(1) + '%';
+    }
+  }
+
+  function renderPrestige() {
+    const info = getPrestigeInfo();
+    setText(els.starsBalance, 'stars-balance', formatNumber(state.stars));
+    setText(els.starsBonus, 'stars-bonus', formatBonus(state.starsEarned));
+    setText(els.christmasCount, 'christmas-count', formatNumber(state.christmases));
+    setText(els.prestigeGoalText, 'prestige-goal',
+      'Presentes embrulhados nesta temporada: ' + formatNumber(state.total) + '. Meta para a Noite de Natal: ' + formatNumber(PRESTIGE.goal) + '.');
+    if (info.available) {
+      setText(els.prestigeGainText, 'prestige-gain',
+        'Se você entregar agora, ganha ' + starsLabel(info.gain) + '. Seu bônus de produção passa de ' +
+        formatBonus(state.starsEarned) + ' para ' + formatBonus(state.starsEarned + info.gain) + '.');
+      setText(els.prestigeNextText, 'prestige-next',
+        'Para ganhar mais uma Estrela, faltam ' + formatNumber(info.missing) + ' presentes. Esperar mais um pouco rende mais Estrelas.');
+    } else {
+      setText(els.prestigeGainText, 'prestige-gain',
+        'Ao chegar na meta, você ganha ' + starsLabel(TF.getStarsForTotal(PRESTIGE.goal)) + '.');
+      setText(els.prestigeNextText, 'prestige-next',
+        'Faltam ' + formatNumber(info.missing) + ' presentes para liberar a Noite de Natal.');
+    }
+    els.prestigeFill.style.width = info.progress.toFixed(1) + '%';
+    els.prestigeButton.setAttribute('aria-disabled', info.available ? 'false' : 'true');
+    // The shop stays hidden (so its buttons are not focusable or readable) until the first Christmas is celebrated.
+    const shopUnlocked = state.christmases >= 1;
+    els.starShopLocked.hidden = shopUnlocked;
+    els.starList.hidden = !shopUnlocked;
+    const anyStarAffordable = shopUnlocked ? updateStarCards() : false;
+    els.starsBadge.hidden = !(info.available || anyStarAffordable);
+  }
+
+  function renderAll() {
+    setText(els.counter, 'counter', formatNumber(state.gifts));
+    setText(els.rate, 'rate', formatNumber(getRate(), false, 1));
+    setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
+    setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
+    renderProgress();
+    updateCards();
+    renderPrestige();
+  }
+
+  function resetViewCaches() {
+    Object.keys(textCache).forEach(function (key) { delete textCache[key]; });
+    UPGRADES.forEach(function (upgrade) { cards[upgrade.id].key = ''; });
+    PRESTIGE_UPGRADES.forEach(function (upgrade) { starCards[upgrade.id].key = ''; });
+  }
+
+  /* ---------- Actions ---------- */
+
+  function addGifts(amount) {
+    state.gifts += amount;
+    state.total += amount;
+    checkProgress(false);
+  }
+
+  function wrapGift() {
+    addGifts(getClickPower());
+    audio.playWrap();
+    els.wrapButton.classList.remove('is-wrapping');
+    void els.wrapButton.offsetWidth;
+    els.wrapButton.classList.add('is-wrapping');
+    renderAll();
+  }
+
+  function buyUpgrade(id) {
+    const upgrade = UPGRADES.find(function (item) { return item.id === id; });
+    if (!upgrade) return;
+    const cost = costOf(upgrade);
+    if (state.gifts < cost) {
+      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(cost - state.gifts), true) + ' para comprar ' + upgrade.name + '.');
+      return;
+    }
+    state.gifts -= cost;
+    state.owned[id] += 1;
+    audio.playBuy();
+    const effect = upgrade.type === 'click'
+      ? 'Agora cada clique rende ' + formatPower(getClickPower(), true) + '.'
+      : 'Produção agora: ' + formatNumber(getRate(), true, 1) + ' por segundo.';
+    announce(upgrade.name + ' comprada. Nível ' + state.owned[id] + '. ' + effect);
+    renderAll();
+    saveState();
+  }
+
+  /* ---------- Christmas Eve (prestige) ---------- */
+
+  // Wipes the season: gifts, workshop upgrades and milestones. Stars and star upgrades stay.
+  function startNewSeason() {
+    UPGRADES.forEach(function (upgrade) { state.owned[upgrade.id] = 0; state.unlocked[upgrade.id] = false; });
+    state.gifts = 0;
+    state.total = 0;
+    state.milestoneIndex = 0;
+    state.owned[PRESTIGE.startingHelperId] = getEffects().startingHelpers;
+    resetViewCaches();
+    checkProgress(true);
+  }
+
+  function performPrestige() {
+    const gain = TF.getStarsForTotal(state.total);
+    if (gain < 1) return;
+    state.stars += gain;
+    state.starsEarned += gain;
+    state.christmases += 1;
+    startNewSeason();
+    audio.playPrestige();
+    renderAll();
+    saveState();
+    announce('Noite de Natal celebrada. Você ganhou ' + starsLabel(gain, true) + ' e agora tem ' + formatNumber(state.stars, true) +
+      ' para gastar. Bônus de produção: ' + spokenBonus(state.starsEarned) + '. Natais celebrados: ' + formatNumber(state.christmases, true) +
+      '. A oficina recomeçou do zero.' + (state.christmases === 1 ? ' A Loja de Estrelas foi liberada na aba Estrelas de Natal.' : ''));
+  }
+
+  function onPrestigeClick() {
+    const info = getPrestigeInfo();
+    if (!info.available) {
+      announce('A Noite de Natal ainda não está disponível. Faltam ' + formatNumber(info.missing, true) + ' presentes nesta temporada.');
+      return;
+    }
+    const dialog = els.prestigeDialog;
+    if (typeof dialog.showModal !== 'function') {
+      // Very old browsers: the native confirm box is still accessible.
+      if (window.confirm('Entregar os presentes e reiniciar a oficina? Você ganha ' + starsLabel(info.gain) +
+        '. Presentes, melhorias da oficina e progresso da temporada serão zerados.')) performPrestige();
+      return;
+    }
+    // The amount is a snapshot; on confirm the game uses the current value, which can only be higher.
+    els.prestigeDialogGain.textContent = 'Você vai receber ' + starsLabel(info.gain) + '. Seu bônus permanente de produção passa de ' +
+      formatBonus(state.starsEarned) + ' para ' + formatBonus(state.starsEarned + info.gain) + '.';
+    dialog.returnValue = '';
+    dialog.showModal();
+    els.prestigeCancel.focus();
+  }
+
+  function confirmPrestige() {
+    els.prestigeDialog.close('confirm');
+    performPrestige();
+  }
+
+  // Runs for every way of closing: Cancel, Esc, or confirm. Focus always goes back to the trigger button.
+  function onPrestigeDialogClose() {
+    els.prestigeButton.focus();
+    if (els.prestigeDialog.returnValue !== 'confirm') announce('Cancelado. Nada foi alterado na oficina.');
+  }
+
+  /* ---------- Welcome-back banner ---------- */
+
+  function showOfflineNotice(earned, awaySeconds) {
+    const capHours = OFFLINE_CAP_SECONDS / 3600;
+    els.offlineText.textContent = 'Você ficou fora por ' + formatDuration(awaySeconds) + '. Enquanto isso, a fábrica embrulhou ' +
+      giftsText(earned) + '.' + (awaySeconds > OFFLINE_CAP_SECONDS
+        ? ' A fábrica trabalha sozinha por no máximo ' + capHours + ' horas.' : '');
+    els.offlineBanner.hidden = false;
+  }
+
+  function closeOfflineNotice() {
+    els.offlineBanner.hidden = true;
+    // The button disappears, so focus moves to a stable place instead of falling back to the page top.
+    if (activeTab === 'game') els.wrapButton.focus();
+    else (els.tabs.find(function (tab) { return tab.dataset.tab === activeTab; }) || els.wrapButton).focus();
+  }
+
+  /* ---------- Settings ---------- */
+
+  function applyFont() {
+    document.documentElement.style.fontSize = (FONT_STEPS[state.fontStep] * 100) + '%';
+    els.fontLabel.textContent = Math.round(FONT_STEPS[state.fontStep] * 100) + '%';
+  }
+
+  function changeFont(delta) {
+    const next = Math.min(FONT_STEPS.length - 1, Math.max(0, state.fontStep + delta));
+    if (next === state.fontStep) {
+      announce(delta > 0 ? 'Tamanho máximo do texto.' : 'Tamanho mínimo do texto.');
+      return;
+    }
+    state.fontStep = next;
+    applyFont();
+    announce('Tamanho do texto: ' + Math.round(FONT_STEPS[next] * 100) + ' por cento.');
+    saveState();
+  }
+
+  function renderMute() {
+    els.muteButton.textContent = state.muted ? 'Mudo: sim' : 'Mudo: não';
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    audio.setMuted(state.muted);
+    renderMute();
+    announce(state.muted ? 'Som desativado.' : 'Som ativado.');
+    saveState();
+  }
+
+  function resetProgress() {
+    const keep = { muted: state.muted, fontStep: state.fontStep };
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(LEGACY_BACKUP_KEY);
+      localStorage.removeItem(UNREADABLE_BACKUP_KEY);
+    } catch (error) { /* ignore */ }
+    state = createDefaultState();
+    state.muted = keep.muted;
+    state.fontStep = keep.fontStep;
+    resetViewCaches();
+    checkProgress(true);
+    els.offlineBanner.hidden = true;
+    els.resetConfirm.hidden = true;
+    renderAll();
+    saveState();
+    els.resetButton.focus();
+    announce('Progresso reiniciado.');
+  }
+
+  /* ---------- Tabs ---------- */
+
+  let activeTab = 'game';
+  // Só em memória (sem localStorage): posição de rolagem de cada aba nesta sessão.
+  const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0 };
+
+  function selectTab(name, moveFocus) {
+    // Guarda a rolagem da aba atual antes de trocar.
+    tabScrollPositions[activeTab] = window.scrollY;
+    activeTab = name;
+    els.tabs.forEach(function (tab) {
+      const active = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+      if (active && moveFocus) tab.focus();
+    });
+    // Restaura a rolagem da nova aba (0 na primeira visita). O foco segue só o moveFocus.
+    window.scrollTo(0, tabScrollPositions[name] || 0);
+  }
+
+  function onTabKeydown(event) {
+    const keys = { ArrowRight: 1, ArrowLeft: -1 };
+    const index = els.tabs.indexOf(document.activeElement);
+    if (index < 0) return;
+    let target = -1;
+    if (keys[event.key]) target = (index + keys[event.key] + els.tabs.length) % els.tabs.length;
+    else if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = els.tabs.length - 1;
+    if (target < 0) return;
+    event.preventDefault();
+    selectTab(els.tabs[target].dataset.tab, true);
+  }
+
+  /* ---------- Setup ---------- */
+
+  function cacheElements() {
+    const byId = function (id) { return document.getElementById(id); };
+    Object.assign(els, {
+      counter: byId('gift-counter'), rate: byId('rate-value'), clickPower: byId('click-power'),
+      wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
+      clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
+      milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
+      upgradeText: byId('upgrade-text'), upgradeFill: byId('upgrade-fill'),
+      fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
+      muteButton: byId('mute-button'), statusButton: byId('status-button'),
+      resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
+      resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
+      tabs: Array.from(document.querySelectorAll('[role="tab"]')),
+      upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
+      starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
+      christmasCount: byId('christmas-count'), bonusPerStar: byId('bonus-per-star'),
+      prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
+      prestigeNextText: byId('prestige-next-text'), prestigeFill: byId('prestige-fill'),
+      prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), starShopLocked: byId('star-shop-locked'),
+      prestigeDialog: byId('prestige-dialog'), prestigeDialogGain: byId('prestige-dialog-gain'),
+      prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
+      offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button')
+    });
+  }
+
+  function bindEvents() {
+    els.wrapButton.addEventListener('click', wrapGift);
+    els.tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { selectTab(tab.dataset.tab, false); });
+      tab.addEventListener('keydown', onTabKeydown);
+    });
+    [els.clickList, els.autoList].forEach(function (list) {
+      list.addEventListener('click', function (event) {
+        const button = event.target.closest('.upgrade-buy');
+        if (button) buyUpgrade(button.dataset.upgradeId);
+      });
+    });
+    els.starList.addEventListener('click', function (event) {
+      const button = event.target.closest('.upgrade-buy');
+      if (button) buyStarUpgrade(button.dataset.starUpgradeId);
+    });
+    els.prestigeButton.addEventListener('click', onPrestigeClick);
+    els.prestigeCancel.addEventListener('click', function () { els.prestigeDialog.close('cancel'); });
+    els.prestigeConfirm.addEventListener('click', confirmPrestige);
+    els.prestigeDialog.addEventListener('close', onPrestigeDialogClose);
+    els.offlineClose.addEventListener('click', closeOfflineNotice);
+    els.fontDown.addEventListener('click', function () { changeFont(-1); });
+    els.fontUp.addEventListener('click', function () { changeFont(1); });
+    els.muteButton.addEventListener('click', toggleMute);
+    els.statusButton.addEventListener('click', announceStatus);
+    els.resetButton.addEventListener('click', function () { els.resetConfirm.hidden = false; els.resetNo.focus(); });
+    els.resetNo.addEventListener('click', function () { els.resetConfirm.hidden = true; els.resetButton.focus(); });
+    els.resetYes.addEventListener('click', resetProgress);
+
+    document.addEventListener('keydown', function (event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (els.prestigeDialog.open) return;
+      const tag = event.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (event.key === 's' || event.key === 'S') {
+        event.preventDefault();
+        announceStatus();
+      } else if ((event.key === ' ' || event.key === 'Enter') && event.target === document.body && activeTab === 'game') {
+        event.preventDefault();
+        wrapGift();
+      }
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) saveState(); });
+    window.addEventListener('pagehide', saveState);
+  }
+
+  function init() {
+    cacheElements();
+    loadState();
+    audio.setMuted(state.muted);
+    buildUpgradeCards();
+    buildStarCards();
+    checkProgress(true);
+    applyFont();
+    renderMute();
+    els.bonusPerStar.textContent = Math.round(PRESTIGE.bonusPerStar * 100) + '%';
+
+    // Offline production: always credited; the notice only appears for a real absence.
+    const awaySeconds = Math.max(0, (Date.now() - state.savedAt) / 1000);
+    const earned = getRate() * Math.min(awaySeconds, OFFLINE_CAP_SECONDS) * getEffects().offlineEfficiency;
+    let welcomeMessage = '';
+    if (earned >= 1) {
+      state.gifts += earned;
+      state.total += earned;
+      checkProgress(true);
+      if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
+        showOfflineNotice(earned, awaySeconds);
+        welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) + '.';
+      }
+    }
+    // One combined announcement. It also covers saves that were already past the prestige goal.
+    setTimeout(function () {
+      if (welcomeMessage) announce(welcomeMessage);
+      introDone = true;
+      checkPrestigeUnlock();
+    }, 800);
+
+    renderAll();
+    bindEvents();
+    setInterval(function () {
+      const now = performance.now();
+      const seconds = Math.min((now - lastTick) / 1000, 60);
+      lastTick = now;
+      const rate = getRate();
+      if (rate > 0) addGifts(rate * seconds);
+      renderAll();
+    }, 100);
+    setInterval(saveState, 5000);
+  }
+
+  init();
+})();

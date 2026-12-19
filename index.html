@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1525">
+  <title>Fábrica de Brinquedos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1 class="visually-hidden">Fábrica de Brinquedos</h1>
+
+  <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
+    <button type="button" role="tab" id="tab-game" class="tab-button" data-tab="game" aria-controls="panel-game" aria-selected="true">Jogo</button>
+    <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
+    <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
+    <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
+  </div>
+
+  <main class="main">
+    <section id="offline-banner" class="offline-banner" aria-labelledby="offline-title" hidden>
+      <h2 id="offline-title" class="card-title">Bem-vindo de volta</h2>
+      <p id="offline-text" class="offline-text"></p>
+      <button type="button" id="offline-close-button" class="ctrl-button">Fechar aviso</button>
+    </section>
+
+    <section id="panel-game" class="panel" role="tabpanel" aria-labelledby="tab-game">
+      <h2 class="visually-hidden">Jogo</h2>
+
+      <div class="card counter-card">
+        <p class="counter-label">Presentes embrulhados</p>
+        <p id="gift-counter" class="counter-value">0</p>
+        <p class="rate-line"><span id="rate-value">0</span> por segundo</p>
+      </div>
+
+      <button type="button" id="wrap-gift-button" class="wrap-button">
+        <svg class="gift-art" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true" focusable="false">
+          <rect x="14" y="44" width="68" height="40" rx="6" fill="#1A2438"/>
+          <rect x="10" y="32" width="76" height="16" rx="5" fill="#2B3A5C"/>
+          <rect x="42" y="32" width="12" height="52" fill="#F8FAFC"/>
+          <path d="M48 32 C30 32 22 14 33 11 C43 9 48 22 48 32 Z" fill="#F8FAFC" stroke="#1A2438" stroke-width="2"/>
+          <path d="M48 32 C66 32 74 14 63 11 C53 9 48 22 48 32 Z" fill="#F8FAFC" stroke="#1A2438" stroke-width="2"/>
+        </svg>
+        <span class="wrap-label">Embrulhar Presente</span>
+        <span id="click-power" class="wrap-sub">+1 por clique</span>
+      </button>
+
+      <div class="card progress-card">
+        <div class="progress-item">
+          <p id="milestone-text" class="progress-text">Próximo marco</p>
+          <div class="bar" aria-hidden="true"><div id="milestone-fill" class="bar-fill bar-fill-gold"></div></div>
+        </div>
+        <div class="progress-item">
+          <p id="upgrade-text" class="progress-text">Próxima melhoria</p>
+          <div class="bar" aria-hidden="true"><div id="upgrade-fill" class="bar-fill bar-fill-mint"></div></div>
+        </div>
+      </div>
+
+      <div class="subtle-area">
+        <button type="button" id="status-button" class="subtle-button">Anunciar status</button>
+        <details class="how-to">
+          <summary class="subtle-button">Como jogar</summary>
+          <ul>
+            <li>Aperte Espaço ou Enter, ou toque no botão grande, para embrulhar um presente.</li>
+            <li>Na aba Melhorias, compre itens para ganhar mais por clique e para a fábrica produzir sozinha.</li>
+            <li>Ao juntar presentes suficientes, a aba Estrelas de Natal permite recomeçar a oficina em troca de bônus permanentes.</li>
+            <li>Aperte S para ouvir seus presentes e a produção por segundo. Depois do primeiro prestígio, você também ouve suas Estrelas de Natal.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section id="panel-upgrades" class="panel" role="tabpanel" aria-labelledby="tab-upgrades" hidden>
+      <p class="balance-line">Presentes: <span id="upgrades-balance" class="balance-value">0</span></p>
+      <h2 class="section-title">Melhorias de clique</h2>
+      <ul id="click-upgrade-list" class="upgrade-list"></ul>
+      <h2 class="section-title">Linha de produção</h2>
+      <ul id="auto-upgrade-list" class="upgrade-list"></ul>
+    </section>
+
+    <section id="panel-stars" class="panel" role="tabpanel" aria-labelledby="tab-stars" hidden>
+      <h2 class="section-title">Estrelas de Natal</h2>
+
+      <div class="card stats-card">
+        <p>Estrelas para gastar: <span id="stars-balance" class="stat-value">0</span></p>
+        <p>Bônus permanente de produção: <span id="stars-bonus" class="stat-value">+0%</span></p>
+        <p>Natais celebrados: <span id="christmas-count" class="stat-value">0</span></p>
+        <p class="card-note">Gastar Estrelas na loja não diminui o seu bônus.</p>
+      </div>
+
+      <div class="card prestige-card">
+        <h3 class="card-title">Noite de Natal</h3>
+        <p>Entregue todos os presentes e recomece a oficina do zero. Em troca, você ganha Estrelas de Natal. Cada Estrela aumenta para sempre em <span id="bonus-per-star">10%</span> tudo o que você produz, nos cliques e na fábrica.</p>
+        <ul class="prestige-list">
+          <li>Você perde: presentes, melhorias da oficina e o progresso da temporada.</li>
+          <li>Você mantém: Estrelas de Natal, melhorias da Loja de Estrelas e o número de Natais celebrados.</li>
+        </ul>
+        <div id="prestige-status" class="prestige-status">
+          <p id="prestige-goal-text"></p>
+          <p id="prestige-gain-text" class="prestige-gain"></p>
+          <p id="prestige-next-text"></p>
+          <div class="bar" aria-hidden="true"><div id="prestige-fill" class="bar-fill bar-fill-gold"></div></div>
+        </div>
+        <button type="button" id="prestige-button" class="prestige-button" aria-disabled="true" aria-describedby="prestige-status">Entregar Presentes e Reiniciar Oficina</button>
+      </div>
+
+      <h2 class="section-title">Loja de Estrelas</h2>
+      <div id="star-shop-locked" class="card locked-card">
+        <p>Loja de Estrelas bloqueada. Faça seu primeiro prestígio (Noite de Natal) para ganhar Estrelas e liberar as melhorias permanentes.</p>
+      </div>
+      <ul id="star-upgrade-list" class="upgrade-list" hidden></ul>
+    </section>
+
+    <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <h2 class="section-title">Configurações</h2>
+
+      <div class="card">
+        <h3 class="card-title">Tamanho do texto</h3>
+        <div class="font-controls">
+          <button type="button" id="font-down-button" class="ctrl-button" aria-label="Diminuir texto">A-</button>
+          <span id="font-scale-label" class="font-scale-label">125%</span>
+          <button type="button" id="font-up-button" class="ctrl-button" aria-label="Aumentar texto">A+</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Som</h3>
+        <button type="button" id="mute-button" class="ctrl-button">Mudo: não</button>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Progresso</h3>
+        <p class="card-note">O jogo salva sozinho neste aparelho.</p>
+        <button type="button" id="reset-button" class="ctrl-button danger-button">Reiniciar progresso</button>
+        <div id="reset-confirm" class="confirm-box" hidden>
+          <p>Tem certeza? Todo o progresso será apagado, inclusive as Estrelas de Natal e as melhorias da Loja de Estrelas.</p>
+          <button type="button" id="reset-confirm-button" class="ctrl-button danger-button">Sim, apagar tudo</button>
+          <button type="button" id="reset-cancel-button" class="ctrl-button">Cancelar</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="prestige-dialog" class="dialog" aria-labelledby="prestige-dialog-title" aria-describedby="prestige-dialog-desc">
+    <h2 id="prestige-dialog-title" class="dialog-title">Entregar presentes e reiniciar a oficina?</h2>
+    <div id="prestige-dialog-desc" class="dialog-desc">
+      <p id="prestige-dialog-gain"></p>
+      <p>Você perde: seus presentes, as melhorias da oficina e o progresso desta temporada.</p>
+      <p>Você mantém: suas Estrelas de Natal, as melhorias da Loja de Estrelas e os Natais celebrados.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="prestige-cancel-button" class="ctrl-button" autofocus>Cancelar</button>
+      <button type="button" id="prestige-confirm-button" class="ctrl-button primary-button">Sim, entregar e reiniciar</button>
+    </div>
+  </dialog>
+
+  <script src="js/audio.js"></script>
+  <script src="js/upgrades.js"></script>
+  <script src="js/prestige.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

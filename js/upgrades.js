@@ -1,0 +1,35 @@
+'use strict';
+
+(function () {
+  const TF = (window.ToyFactory = window.ToyFactory || {});
+
+  // type "click": power = extra gifts per click per level.
+  // type "auto": power = gifts per second per unit.
+  TF.UPGRADES = [
+    { id: 'magic-ribbon', type: 'click', name: 'Fita Mágica', description: 'Fitas que se amarram quase sozinhas.', baseCost: 50, costGrowth: 1.6, power: 1, unlockAt: 20 },
+    { id: 'golden-scissors', type: 'click', name: 'Tesoura Dourada', description: 'Corta o papel num único movimento.', baseCost: 600, costGrowth: 1.75, power: 6, unlockAt: 300 },
+    { id: 'enchanted-tissue-paper', type: 'click', name: 'Papel de Seda Encantado', description: 'Envolve cada presente com um toque leve e sem rasgar.', baseCost: 6500, costGrowth: 1.75, power: 35, unlockAt: 3000 },
+    { id: 'spinning-bow-table', type: 'click', name: 'Mesa Giratória de Laços', description: 'Gira sozinha e entrega o laço certo a cada clique.', baseCost: 70000, costGrowth: 1.8, power: 200, unlockAt: 35000 },
+    { id: 'star-stamp', type: 'click', name: 'Carimbo de Estrela', description: 'Uma estrela brilhante marca cada pacote como pronto.', baseCost: 750000, costGrowth: 1.85, power: 1100, unlockAt: 380000 },
+    { id: 'north-pole-magic-glue', type: 'click', name: 'Cola Mágica do Polo Norte', description: 'Fecha qualquer embalagem na hora, sem sujeira.', baseCost: 9000000, costGrowth: 1.9, power: 6500, unlockAt: 4500000 },
+    { id: 'santa-gloves', type: 'click', name: 'Luvas do Papai Noel', description: 'Feitas pelo próprio Papai Noel, embrulham com a mão cheia.', baseCost: 110000000, costGrowth: 1.95, power: 38000, unlockAt: 55000000 },
+    { id: 'elf-helper', type: 'auto', name: 'Ajudante Duende', description: 'Um duende animado embrulha por você.', baseCost: 15, costGrowth: 1.15, power: 0.1, unlockAt: 0 },
+    { id: 'wrapping-table', type: 'auto', name: 'Mesa de Embrulho', description: 'Uma bancada com papel e fita sempre à mão.', baseCost: 100, costGrowth: 1.15, power: 1, unlockAt: 60 },
+    { id: 'ribbon-conveyor', type: 'auto', name: 'Esteira de Fitas', description: 'Laços prontos descem direto para os pacotes.', baseCost: 1100, costGrowth: 1.15, power: 8, unlockAt: 600 },
+    { id: 'toy-printer', type: 'auto', name: 'Impressora de Brinquedos', description: 'Imprime bonecas, bolas e blocos de montar.', baseCost: 12000, costGrowth: 1.15, power: 47, unlockAt: 6000 },
+    { id: 'train-workshop', type: 'auto', name: 'Oficina de Trens', description: 'Trens de madeira saem prontos e embalados.', baseCost: 130000, costGrowth: 1.15, power: 260, unlockAt: 65000 },
+    { id: 'cargo-sleigh', type: 'auto', name: 'Trenó de Carga', description: 'Entrega e traz mais material para a oficina.', baseCost: 1400000, costGrowth: 1.15, power: 1400, unlockAt: 700000 },
+    { id: 'north-pole-factory', type: 'auto', name: 'Fábrica do Polo Norte', description: 'Um galpão inteiro de embrulhos sem parar.', baseCost: 20000000, costGrowth: 1.15, power: 7800, unlockAt: 10000000 }
+  ];
+
+  TF.MILESTONES = [
+    100, 500, 1000, 5000, 25000, 100000, 500000, 1000000,
+    5000000, 25000000, 100000000, 500000000, 1000000000, 10000000000, 100000000000, 1000000000000
+  ];
+
+  // costMultiplier comes from permanent upgrades (for example 0.85 = 15% discount).
+  TF.getUpgradeCost = function (upgrade, owned, costMultiplier) {
+    const multiplier = Number.isFinite(costMultiplier) && costMultiplier > 0 ? costMultiplier : 1;
+    return Math.max(1, Math.ceil(upgrade.baseCost * Math.pow(upgrade.costGrowth, owned) * multiplier));
+  };
+})();
