@@ -23,6 +23,7 @@
 
   const els = {};
   const cards = {};
+  const toyCards = {};
   const starCards = {};
   const achievementCards = {};
   const textCache = {};
@@ -34,6 +35,7 @@
   let snowstormActive = false;
   let snowstormRemaining = 0;
   let snowstormNextIn = 0;
+  let toyUnlockAnnounced = {};
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
@@ -168,8 +170,20 @@
     return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
   }
 
+  function getToyRate(includeSnowstorm) {
+    const base = TOY_UPGRADES.reduce(function (sum, upgrade) {
+      return sum + upgrade.power * state.toyOwned[upgrade.id];
+    }, 0);
+    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
+    return base * getStarMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
+  }
+
   function costOf(upgrade, effects) {
     return getUpgradeCost(upgrade, state.owned[upgrade.id], (effects || getEffects()).costMultiplier);
+  }
+
+  function toyCostOf(upgrade, effects) {
+    return getUpgradeCost(upgrade, state.toyOwned[upgrade.id], (effects || getEffects()).costMultiplier);
   }
 
   // Everything the Christmas Eve area needs to know about the current season.
@@ -366,9 +380,59 @@
         ? 'Comprar ' + upgrade.name + ' por ' + formatNumber(cost, true) + ' presentes'
         : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
     });
+    if (updateToyCards(effects, effectsKey)) anyAffordable = true;
     els.upgradeBadge.hidden = !anyAffordable;
     els.upgradeBadgeSr.hidden = !anyAffordable;
     els.upgradeTab.classList.toggle('has-alert', anyAffordable);
+  }
+
+  function buildToyUpgradeCards() {
+    els.toyUpgradeList.textContent = '';
+    TOY_UPGRADES.forEach(function (upgrade) {
+      const item = createElement('li', 'upgrade-card');
+      item.dataset.toyUpgradeId = upgrade.id;
+      const head = createElement('div', 'upgrade-head');
+      const name = createElement('h3', 'upgrade-name', upgrade.name);
+      const level = createElement('span', 'upgrade-level');
+      head.append(name, level);
+      const description = createElement('p', 'upgrade-desc', upgrade.description);
+      const effect = createElement('p', 'upgrade-effect');
+      const button = createElement('button', 'upgrade-buy');
+      button.type = 'button';
+      button.dataset.toyUpgradeId = upgrade.id;
+      item.append(head, description, effect, button);
+      els.toyUpgradeList.appendChild(item);
+      toyCards[upgrade.id] = { item: item, level: level, effect: effect, button: button, key: '' };
+    });
+  }
+
+  function updateToyCards(effects, effectsKey) {
+    const visible = state.newYearUnlocked;
+    els.toyUpgradesSection.hidden = !visible;
+    if (!visible) return false;
+    let anyAffordable = false;
+    TOY_UPGRADES.forEach(function (upgrade) {
+      const card = toyCards[upgrade.id];
+      const owned = state.toyOwned[upgrade.id];
+      const unlocked = state.total >= upgrade.unlockAt;
+      const cost = toyCostOf(upgrade, effects);
+      const affordable = unlocked && state.gifts >= cost;
+      if (affordable) anyAffordable = true;
+      const key = owned + '|' + unlocked + '|' + cost + '|' + affordable + '|' + effectsKey;
+      if (card.key === key) return;
+      card.key = key;
+      card.item.hidden = !unlocked;
+      card.level.textContent = 'Nível ' + owned;
+      const each = upgrade.power * getStarMultiplier() * effects.autoMultiplier;
+      card.effect.textContent = 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * owned) + ' por segundo.';
+      card.item.classList.toggle('is-affordable', affordable);
+      card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
+      card.button.textContent = (affordable ? 'Comprar por ' : 'Custa ') + formatNumber(cost) + ' presentes';
+      card.button.setAttribute('aria-label', affordable
+        ? 'Comprar ' + upgrade.name + ' por ' + formatNumber(cost, true) + ' presentes'
+        : upgrade.name + ', ainda indisponível. Custa ' + formatNumber(cost, true) + ' presentes');
+    });
+    return anyAffordable;
   }
 
   /* ---------- Star shop cards ---------- */
@@ -538,6 +602,16 @@
         }
       }
     });
+    if (state.newYearUnlocked) {
+      TOY_UPGRADES.forEach(function (upgrade) {
+        if (state.total < upgrade.unlockAt || toyUnlockAnnounced[upgrade.id]) return;
+        toyUnlockAnnounced[upgrade.id] = true;
+        if (!silent) {
+          unlockedAny = true;
+          announce('Novo item disponível: ' + upgrade.name + '.');
+        }
+      });
+    }
     if (unlockedAny && !silent) audio.playUnlock();
     let reached = false;
     while (state.milestoneIndex < MILESTONES.length && state.total >= MILESTONES[state.milestoneIndex]) {
@@ -706,6 +780,11 @@
 
   }
 
+  function renderToyProduction() {
+    setText(els.toysProductionLine, 'toys-production', 'Brinquedos: ' + formatNumber(state.toys) +
+      ' (' + formatNumber(getToyRate(), false, 1) + ' por segundo)');
+  }
+
   function renderPrestige() {
     const info = getPrestigeInfo();
     setText(els.starsBalance, 'stars-balance', formatNumber(state.stars));
@@ -741,6 +820,7 @@
     setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
     setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
     renderProgress();
+    renderToyProduction();
     renderChestAlert();
     renderSnowstorm();
     updateCards();
@@ -751,6 +831,7 @@
   function resetViewCaches() {
     Object.keys(textCache).forEach(function (key) { delete textCache[key]; });
     UPGRADES.forEach(function (upgrade) { cards[upgrade.id].key = ''; });
+    TOY_UPGRADES.forEach(function (upgrade) { toyCards[upgrade.id].key = ''; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { starCards[upgrade.id].key = ''; });
     ACHIEVEMENTS.forEach(function (achievement) { achievementCards[achievement.id].key = ''; });
   }
@@ -795,11 +876,29 @@
     saveState();
   }
 
+  function buyToyUpgrade(id) {
+    const upgrade = TOY_UPGRADES.find(function (item) { return item.id === id; });
+    if (!upgrade || !state.newYearUnlocked || state.total < upgrade.unlockAt) return;
+    const cost = toyCostOf(upgrade);
+    if (state.gifts < cost) {
+      announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(cost - state.gifts), true) + ' para comprar ' + upgrade.name + '.');
+      return;
+    }
+    state.gifts -= cost;
+    state.toyOwned[id] += 1;
+    audio.playBuy();
+    announce(upgrade.name + ' comprada. Nível ' + state.toyOwned[id] + '. Produção de brinquedos agora: ' +
+      formatNumber(getToyRate(), true, 1) + ' por segundo.');
+    renderAll();
+    saveState();
+  }
+
   /* ---------- Christmas Eve (prestige) ---------- */
 
   // Wipes the season: gifts, workshop upgrades and milestones. Stars and star upgrades stay.
   function startNewSeason() {
     UPGRADES.forEach(function (upgrade) { state.owned[upgrade.id] = 0; state.unlocked[upgrade.id] = false; });
+    TOY_UPGRADES.forEach(function (upgrade) { state.toyOwned[upgrade.id] = 0; toyUnlockAnnounced[upgrade.id] = false; });
     state.gifts = 0;
     state.total = 0;
     state.milestoneIndex = 0;
@@ -819,6 +918,7 @@
     state.stars += gain;
     state.starsEarned += gain;
     state.christmases += 1;
+    state.newYearUnlocked = true;
     checkAchievements(false);
     startNewSeason();
     audio.playPrestige();
@@ -863,11 +963,11 @@
 
   /* ---------- Welcome-back banner ---------- */
 
-  function showOfflineNotice(earned, awaySeconds) {
+  function showOfflineNotice(earned, toyEarned, awaySeconds) {
     const capSeconds = getEffects().offlineCapSeconds;
     const capHours = capSeconds / 3600;
     els.offlineText.textContent = 'Você ficou fora por ' + formatDuration(awaySeconds) + '. Enquanto isso, a fábrica embrulhou ' +
-      giftsText(earned) + '.' + (awaySeconds > capSeconds
+      giftsText(earned) + (toyEarned >= 1 ? ' e produziu ' + formatNumber(toyEarned) + ' brinquedos prontos.' : '.') + (awaySeconds > capSeconds
         ? ' A fábrica trabalha sozinha por no máximo ' + capHours + ' horas.' : '');
     els.offlineBanner.hidden = false;
   }
@@ -877,16 +977,20 @@
   function creditOfflineProduction(awaySeconds, silentAchievements) {
     const cappedSeconds = Math.min(awaySeconds, getEffects().offlineCapSeconds);
     const earned = getRate(false) * cappedSeconds * getEffects().offlineEfficiency;
+    const toyEarned = getToyRate(false) * cappedSeconds * getEffects().offlineEfficiency;
     let welcomeMessage = '';
-    if (earned >= 1) {
+    if (earned >= 1 || toyEarned >= 1) {
       state.gifts += earned;
       state.total += earned;
       state.lifetimeGifts += earned;
+      state.toys += toyEarned;
+      state.totalToys += toyEarned;
       checkProgress(true);
       checkAchievements(Boolean(silentAchievements));
       if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
-        showOfflineNotice(earned, awaySeconds);
-        welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) + '.';
+        showOfflineNotice(earned, toyEarned, awaySeconds);
+        welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) +
+          (toyEarned >= 1 ? ' e produziu ' + formatNumber(toyEarned, true) + ' brinquedos prontos.' : '.');
       }
     }
     return welcomeMessage;
@@ -1034,6 +1138,7 @@
       counter: byId('gift-counter'), rate: byId('rate-value'), clickPower: byId('click-power'),
       wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
+      toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyUpgradeList: byId('toy-upgrade-list'),
       milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
       fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
       muteButton: byId('mute-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
@@ -1074,6 +1179,10 @@
         const button = event.target.closest('.upgrade-buy');
         if (button) buyUpgrade(button.dataset.upgradeId);
       });
+    });
+    els.toyUpgradeList.addEventListener('click', function (event) {
+      const button = event.target.closest('.upgrade-buy');
+      if (button) buyToyUpgrade(button.dataset.toyUpgradeId);
     });
     els.starList.addEventListener('click', function (event) {
       const button = event.target.closest('.upgrade-buy');
@@ -1141,6 +1250,7 @@
     audio.setMuted(state.muted);
     audio.setVolume(state.volume / 100);
     buildUpgradeCards();
+    buildToyUpgradeCards();
     buildStarCards();
     buildAchievementCards();
     checkProgress(true);
@@ -1177,7 +1287,12 @@
         saveState();
       } else {
         const rate = getRate();
+        const toyRate = getToyRate();
         if (rate > 0) addGifts(rate * seconds);
+        if (toyRate > 0) {
+          state.toys += toyRate * seconds;
+          state.totalToys += toyRate * seconds;
+        }
         if (dailyClaimed) saveState();
       }
       renderAll();
