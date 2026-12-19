@@ -617,6 +617,7 @@
     if (!state.newYearUnlocked || state.newYearAnnounced || !getNewYearInfo().available) return;
     state.newYearAnnounced = true;
     if (!silent) announce('Véspera de Ano Novo desbloqueada. A troca por Fogos de Artifício já está disponível na aba Estrelas de Natal.');
+    saveState();
   }
 
   function checkProgress(silent) {
@@ -1087,16 +1088,18 @@
     const earned = getRate(false) * cappedSeconds * getEffects().offlineEfficiency;
     const toyEarned = getToyRate(false) * cappedSeconds * getEffects().offlineEfficiency;
     let welcomeMessage = '';
-    if (earned >= 1 || toyEarned >= 1) {
-      state.gifts += earned;
-      state.total += earned;
-      state.lifetimeGifts += earned;
+    if (earned >= 1 || toyEarned > 0) {
+      if (earned >= 1) {
+        state.gifts += earned;
+        state.total += earned;
+        state.lifetimeGifts += earned;
+        checkProgress(true);
+        checkAchievements(Boolean(silentAchievements));
+      }
       state.toys += toyEarned;
       state.totalToys += toyEarned;
-      checkProgress(true);
       checkNewYearAvailability(Boolean(silentAchievements));
-      checkAchievements(Boolean(silentAchievements));
-      if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS) {
+      if (awaySeconds >= OFFLINE_NOTICE_MIN_SECONDS && (earned >= 1 || toyEarned >= 1)) {
         showOfflineNotice(earned, toyEarned, awaySeconds);
         welcomeMessage = 'Bem-vindo de volta. Enquanto você esteve fora, a fábrica embrulhou ' + giftsText(earned, true) +
           (toyEarned >= 1 ? ' e produziu ' + formatNumber(toyEarned, true) + ' brinquedos prontos.' : '.');
@@ -1176,6 +1179,7 @@
       localStorage.removeItem(UNREADABLE_BACKUP_KEY);
     } catch (error) { /* ignore */ }
     state = createDefaultState();
+    toyUnlockAnnounced = {};
     state.muted = keep.muted;
     state.volume = keep.volume;
     state.fontStep = keep.fontStep;
