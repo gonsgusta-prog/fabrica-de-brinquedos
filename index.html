@@ -44,6 +44,26 @@
       </div>
     </dialog>
 
+    <dialog id="welcome-dialog" class="dialog" aria-labelledby="welcome-title" aria-describedby="welcome-text">
+      <h2 id="welcome-title" class="dialog-title" tabindex="-1">Bem-vindo à Fábrica de Brinquedos</h2>
+      <div id="welcome-text" class="dialog-desc">
+        <p>Embrulhe presentes usando o botão grande ou as teclas Espaço e Enter.</p>
+        <p>Compre melhorias para automatizar a produção e alcance marcos para ganhar presentes-surpresa.</p>
+        <p>O jogo salva automaticamente neste aparelho.</p>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Tamanho do texto</h3>
+        <div class="font-controls">
+          <button type="button" id="welcome-font-down-button" class="ctrl-button" aria-label="Diminuir texto">A-</button>
+          <span id="welcome-font-scale-label" class="font-scale-label">150%</span>
+          <button type="button" id="welcome-font-up-button" class="ctrl-button" aria-label="Aumentar texto">A+</button>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="welcome-start-button" class="ctrl-button primary-button">Começar a jogar</button>
+      </div>
+    </dialog>
+
     <section id="panel-game" class="panel" role="tabpanel" aria-labelledby="tab-game">
       <h2 class="visually-hidden" tabindex="-1" data-tab-focus>Jogo</h2>
 
@@ -162,7 +182,7 @@
         <h3 class="card-title">Tamanho do texto</h3>
         <div class="font-controls">
           <button type="button" id="font-down-button" class="ctrl-button" aria-label="Diminuir texto">A-</button>
-          <span id="font-scale-label" class="font-scale-label">125%</span>
+          <span id="font-scale-label" class="font-scale-label">150%</span>
           <button type="button" id="font-up-button" class="ctrl-button" aria-label="Aumentar texto">A+</button>
         </div>
       </div>
