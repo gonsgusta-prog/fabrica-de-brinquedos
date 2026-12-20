@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0E1525; --card: #1A2438; --border: #3A4B6E; --control-border: #6B7FA6;
   --text: #F8FAFC; --muted: #C3CEE0; --gold: #FFD166; --mint: #6EE7B7; --ink: #0E1525;
   --tab-bar-height: calc(9.5rem + env(safe-area-inset-bottom));
