@@ -45,6 +45,8 @@
   let sleighRemaining = 0;
   let sleighNextIn = 0;
   let suppressWrapClickUntil = 0;
+  let activeHoldSource = null;
+  let holdInterval = null;
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
@@ -56,6 +58,7 @@
   const SLEIGH_MIN_DELAY = 120;
   const SLEIGH_MAX_DELAY = 240;
   const SLEIGH_DURATION = 20;
+  const HOLD_INTERVAL_MS = 140;
 
   function createDefaultState() {
     const owned = {};
@@ -1143,14 +1146,40 @@
     renderAll();
   }
 
-  function onWrapPointerDown(event) {
-    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+  function stopHold(source) {
+    if (source && activeHoldSource !== source) return;
+    if (holdInterval !== null) {
+      clearInterval(holdInterval);
+      holdInterval = null;
+    }
+    if (activeHoldSource) suppressWrapClickUntil = performance.now() + 400;
+    activeHoldSource = null;
+  }
+
+  function startHold(source, event) {
+    if (activeHoldSource) {
+      if (event) event.preventDefault();
+      suppressWrapClickUntil = performance.now() + 400;
+      return activeHoldSource === source;
+    }
+    activeHoldSource = source;
     suppressWrapClickUntil = performance.now() + 400;
+    if (event) event.preventDefault();
     wrapGift();
+    holdInterval = setInterval(wrapGift, HOLD_INTERVAL_MS);
+    return true;
+  }
+
+  function onWrapPointerDown(event) {
+    startHold('pointer');
+  }
+
+  function onWrapPointerRelease() {
+    stopHold('pointer');
   }
 
   function onWrapClick(event) {
-    if (event.detail > 0 && performance.now() < suppressWrapClickUntil) return;
+    if (activeHoldSource || performance.now() < suppressWrapClickUntil) return;
     wrapGift();
   }
 
@@ -1558,9 +1587,12 @@
 
   function bindEvents() {
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
+    els.wrapButton.addEventListener('pointerup', onWrapPointerRelease);
+    els.wrapButton.addEventListener('pointercancel', onWrapPointerRelease);
+    els.wrapButton.addEventListener('pointerleave', onWrapPointerRelease);
     els.wrapButton.addEventListener('click', onWrapClick);
     els.wrapButton.addEventListener('keydown', function (event) {
-      if ((event.key === 'Enter' || event.key === ' ') && event.repeat) event.preventDefault();
+      if (event.key === 'Enter' || event.key === ' ') startHold(event.key, event);
     });
     els.sleighEventButton.addEventListener('click', claimSleighEvent);
     els.tabs.forEach(function (tab) {
@@ -1625,13 +1657,16 @@
       if (event.key === 's' || event.key === 'S') {
         event.preventDefault();
         announceStatus();
-      } else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat && event.target === document.body && activeTab === 'game') {
-        event.preventDefault();
-        wrapGift();
+      } else if ((event.key === ' ' || event.key === 'Enter') && event.target === document.body && activeTab === 'game') {
+        startHold(event.key, event);
       }
+    });
+    document.addEventListener('keyup', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') stopHold(event.key);
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
+        stopHold();
         saveState();
         return;
       }
@@ -1658,6 +1693,7 @@
         }
       }
     });
+    window.addEventListener('blur', function () { stopHold(); });
     window.addEventListener('pagehide', saveState);
   }
 
