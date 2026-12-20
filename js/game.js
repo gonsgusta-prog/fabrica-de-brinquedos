@@ -1178,6 +1178,10 @@
     stopHold('pointer');
   }
 
+  function onWrapPointerLeave(event) {
+    if (event.pointerType === 'mouse') stopHold('pointer');
+  }
+
   function onWrapClick(event) {
     if (activeHoldSource || performance.now() < suppressWrapClickUntil) return;
     wrapGift();
@@ -1589,7 +1593,7 @@
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
     els.wrapButton.addEventListener('pointerup', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointercancel', onWrapPointerRelease);
-    els.wrapButton.addEventListener('pointerleave', onWrapPointerRelease);
+    els.wrapButton.addEventListener('pointerleave', onWrapPointerLeave);
     els.wrapButton.addEventListener('click', onWrapClick);
     els.wrapButton.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' || event.key === ' ') startHold(event.key, event);
