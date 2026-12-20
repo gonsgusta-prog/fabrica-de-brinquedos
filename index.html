@@ -29,10 +29,18 @@
 
   <main class="main">
     <dialog id="offline-dialog" class="dialog offline-dialog" aria-labelledby="offline-title" aria-describedby="offline-text">
-      <h2 id="offline-title" class="dialog-title">Produção durante sua ausência</h2>
+      <h2 id="offline-title" class="dialog-title" tabindex="-1">Produção durante sua ausência</h2>
       <p id="offline-text" class="offline-text"></p>
       <div class="dialog-actions">
         <button type="button" id="offline-collect-button" class="ctrl-button primary-button">Coletar produção</button>
+      </div>
+    </dialog>
+
+    <dialog id="daily-reward-dialog" class="dialog" aria-labelledby="daily-reward-title" aria-describedby="daily-reward-text">
+      <h2 id="daily-reward-title" class="dialog-title" tabindex="-1">Recompensa diária disponível</h2>
+      <p id="daily-reward-text" class="offline-text"></p>
+      <div class="dialog-actions">
+        <button type="button" id="daily-reward-claim-button" class="ctrl-button primary-button">Reivindicar</button>
       </div>
     </dialog>
 

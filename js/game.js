@@ -75,7 +75,7 @@
       snowstormsSeen: 0, sleighsClaimed: 0, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
-      pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0,
+      pendingChests: 0, chestMilestones: [], lastDailyDate: '', dailyDaysPlayed: 0, dailyRewardPending: false, seasonClickBonus: 0, seasonAutoBonus: 0,
       fireworks: 0, fireworksEarned: 0, newYears: 0, newYearUnlocked: false, newYearAnnounced: false
     };
   }
@@ -378,6 +378,8 @@
         .filter(function (value) { return value >= 0 && value < MILESTONES.length; });
       next.pendingChests = Math.min(safeInt(data.pendingChests, 0), next.chestMilestones.length);
       next.lastDailyDate = typeof data.lastDailyDate === 'string' ? data.lastDailyDate : '';
+      next.dailyDaysPlayed = safeInt(data.dailyDaysPlayed, 0);
+      next.dailyRewardPending = data.dailyRewardPending === true;
       next.seasonClickBonus = safe(data.seasonClickBonus, 0);
       next.seasonAutoBonus = safe(data.seasonAutoBonus, 0);
       PRESTIGE_UPGRADES.forEach(function (upgrade) {
@@ -845,16 +847,42 @@
 
   function claimDailyChest() {
     const today = getLocalDateKey();
-    if (state.lastDailyDate === today) return false;
+    if (state.lastDailyDate === today) {
+      if (state.dailyRewardPending && !els.offlineDialog.open) openDailyRewardDialog();
+      return false;
+    }
     state.pendingChests = Math.min(Math.max(0, state.pendingChests), state.chestMilestones.length);
     const lastMilestoneIndex = Math.max(0, MILESTONES.length - 1);
     const milestoneIndex = Math.min(lastMilestoneIndex, Math.max(0, state.milestoneIndex - 1));
     state.chestMilestones.push(milestoneIndex);
     state.pendingChests = Math.min(state.pendingChests + 1, state.chestMilestones.length);
     state.lastDailyDate = today;
+    state.dailyDaysPlayed += 1;
+    state.dailyRewardPending = true;
     renderChestAlert();
-    announce('Presente-surpresa diário recebido! Toque no botão de presente-surpresa para abrir.');
+    announce('Recompensa diária disponível: 1 presente-surpresa para reivindicar.');
+    if (!els.offlineDialog.open) openDailyRewardDialog();
     return true;
+  }
+
+  function openDailyRewardDialog() {
+    if (!state.dailyRewardPending || els.dailyRewardDialog.open) return;
+    els.dailyRewardText.textContent = 'Você está no dia ' + formatNumber(state.dailyDaysPlayed) + ' de recompensas diárias. ' +
+      'Sua recompensa de hoje é 1 presente-surpresa. Reivindique para abrir o presente e revelar o conteúdo.';
+    if (typeof els.dailyRewardDialog.showModal === 'function') els.dailyRewardDialog.showModal();
+    else els.dailyRewardDialog.setAttribute('open', '');
+    els.dailyRewardTitle.focus();
+  }
+
+  function claimDailyReward() {
+    if (!state.dailyRewardPending) return;
+    state.dailyRewardPending = false;
+    if (typeof els.dailyRewardDialog.close === 'function' && els.dailyRewardDialog.open) els.dailyRewardDialog.close('claim');
+    else els.dailyRewardDialog.removeAttribute('open');
+    announce('Recompensa diária reivindicada: 1 presente-surpresa.');
+    renderAll();
+    saveState();
+    openChestDialog();
   }
 
   function rollChestReward(milestoneIndex) {
@@ -1293,7 +1321,7 @@
       if (typeof els.offlineDialog.showModal === 'function') els.offlineDialog.showModal();
       else els.offlineDialog.setAttribute('open', '');
     }
-    els.offlineCollect.focus();
+    els.offlineTitle.focus();
   }
 
   // Credits time away using the same rules as the initial welcome-back calculation.
@@ -1334,9 +1362,6 @@
   function closeOfflineNotice() {
     if (typeof els.offlineDialog.close === 'function' && els.offlineDialog.open) els.offlineDialog.close('collect');
     else els.offlineDialog.removeAttribute('open');
-    // The button disappears, so focus moves to a stable place instead of falling back to the page top.
-    if (activeTab === 'game') els.wrapButton.focus();
-    else focusPanelStart(document.getElementById('panel-' + activeTab));
   }
 
   /* ---------- Settings ---------- */
@@ -1415,6 +1440,7 @@
     resetViewCaches();
     checkProgress(true);
     if (els.offlineDialog.open) els.offlineDialog.close('reset');
+    if (els.dailyRewardDialog.open) els.dailyRewardDialog.close('reset');
     els.resetConfirm.hidden = true;
     renderAll();
     saveState();
@@ -1511,7 +1537,8 @@
       newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
       newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
-      offlineDialog: byId('offline-dialog'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
+      offlineDialog: byId('offline-dialog'), offlineTitle: byId('offline-title'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
+      dailyRewardDialog: byId('daily-reward-dialog'), dailyRewardTitle: byId('daily-reward-title'), dailyRewardText: byId('daily-reward-text'), dailyRewardClaim: byId('daily-reward-claim-button'),
       snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
@@ -1557,9 +1584,14 @@
     els.chestDialog.addEventListener('close', onChestDialogClose);
     els.offlineCollect.addEventListener('click', closeOfflineNotice);
     els.offlineDialog.addEventListener('close', function () {
+      if (state.dailyRewardPending) {
+        openDailyRewardDialog();
+        return;
+      }
       if (activeTab === 'game') els.wrapButton.focus();
       else focusPanelStart(document.getElementById('panel-' + activeTab));
     });
+    els.dailyRewardClaim.addEventListener('click', claimDailyReward);
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });
     els.muteButton.addEventListener('click', toggleMute);
@@ -1599,16 +1631,19 @@
         sleighRemaining = 0;
         scheduleSleigh();
       }
-      const dailyClaimed = claimDailyChest();
       if (awaySeconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         lastTick = now;
         const welcomeMessage = creditOfflineProduction(awaySeconds);
         if (welcomeMessage) announce(welcomeMessage);
+        claimDailyChest();
         renderAll();
         saveState();
-      } else if (dailyClaimed) {
-        renderAll();
-        saveState();
+      } else {
+        const dailyClaimed = claimDailyChest();
+        if (dailyClaimed) {
+          renderAll();
+          saveState();
+        }
       }
     });
     window.addEventListener('pagehide', saveState);
@@ -1657,10 +1692,10 @@
       updateSnowstorm(seconds);
       updateCombo(seconds);
       updateSleighEvent(seconds);
-      const dailyClaimed = claimDailyChest();
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         const welcomeMessage = creditOfflineProduction(seconds);
         if (welcomeMessage) announce(welcomeMessage);
+        claimDailyChest();
         saveState();
       } else {
         const rate = getRate();
@@ -1671,7 +1706,7 @@
           state.totalToys += toyRate * seconds;
           checkNewYearAvailability(false);
         }
-        if (dailyClaimed) saveState();
+        if (claimDailyChest()) saveState();
       }
       renderAll();
     }, 100);
