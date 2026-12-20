@@ -59,8 +59,8 @@
   const SLEIGH_MAX_DELAY = 240;
   const SLEIGH_DURATION = 20;
   const HOLD_INTERVAL_MS = 140;
-  const HOLD_COMBO_REDUCTION_MS = 5;
-  const HOLD_SNOWSTORM_REDUCTION_MS = 10;
+  const HOLD_COMBO_REDUCTION_MS = 10;
+  const HOLD_SNOWSTORM_REDUCTION_MS = 20;
 
   function createDefaultState() {
     const owned = {};
