@@ -204,7 +204,10 @@
 
   function generateMissions(source) {
     const snapshot = source || state;
-    const pool = MISSION_TEMPLATES.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+    const availableTemplates = MISSION_TEMPLATES.filter(function (template) {
+      return !(template.id === 'manual-clicks' && getChallenge(snapshot.activeChallenge).clickDisabled);
+    });
+    const pool = availableTemplates.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3);
     const missions = {};
     pool.forEach(function (template, index) {
       const target = template.targets[Math.floor(Math.random() * template.targets.length)];
@@ -219,7 +222,8 @@
     for (let index = 0; index < 3; index += 1) {
       const saved = raw[String(index)];
       const template = saved && getMissionTemplate(saved.id);
-      if (!template || !Number.isFinite(saved.target) || saved.target <= 0 || !Number.isFinite(saved.startValue) || saved.startValue < 0) {
+      if (!template || (template.id === 'manual-clicks' && getChallenge(source.activeChallenge).clickDisabled) ||
+        !Number.isFinite(saved.target) || saved.target <= 0 || !Number.isFinite(saved.startValue) || saved.startValue < 0) {
         return generateMissions(source);
       }
       missions[String(index)] = {
@@ -232,7 +236,10 @@
   }
 
   function ensureMissions() {
-    if (!state.missions || Object.keys(state.missions).length !== 3) state.missions = generateMissions();
+    const hasDisabledMission = state.missions && Object.keys(state.missions).some(function (key) {
+      return state.missions[key] && state.missions[key].id === 'manual-clicks' && getChallenge(state.activeChallenge).clickDisabled;
+    });
+    if (!state.missions || Object.keys(state.missions).length !== 3 || hasDisabledMission) state.missions = generateMissions();
   }
 
   function getMissionProgress(mission) {
@@ -270,7 +277,7 @@
 
   function getClickPower() {
     const challenge = getChallenge(state.activeChallenge);
-    if (challenge.clickDisabled) return 1;
+    if (challenge.clickDisabled) return 0;
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
@@ -534,14 +541,16 @@
 
   function updateCards() {
     const effects = getEffects();
-    const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier + '|' + buyMode;
+    const clickDisabled = getChallenge(state.activeChallenge).clickDisabled;
+    const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier + '|' + buyMode + '|' + clickDisabled;
     let anyAffordable = false;
     UPGRADES.forEach(function (upgrade) {
       const card = cards[upgrade.id];
       const owned = state.owned[upgrade.id];
       const plan = getPurchasePlan(upgrade, owned, state.gifts, effects);
-      if (plan.canBuy && state.unlocked[upgrade.id]) anyAffordable = true;
-      card.item.hidden = !state.unlocked[upgrade.id];
+      const disabled = clickDisabled && upgrade.type === 'click';
+      if (!disabled && plan.canBuy && state.unlocked[upgrade.id]) anyAffordable = true;
+      card.item.hidden = disabled || !state.unlocked[upgrade.id];
       const key = owned + '|' + plan.count + '|' + plan.cost + '|' + plan.canBuy + '|' + effectsKey;
       if (card.key === key) return;
       card.key = key;
@@ -752,6 +761,14 @@
     els.challengeSelect.value = selectedChallenge;
   }
 
+  function renderHandsOffState() {
+    const disabled = getChallenge(state.activeChallenge).clickDisabled;
+    els.wrapButton.hidden = disabled;
+    els.handsOffNotice.hidden = !disabled;
+    els.clickUpgradeTitle.hidden = disabled;
+    els.clickList.hidden = disabled;
+  }
+
   function checkAchievements(silent) {
     const newlyUnlocked = [];
     ACHIEVEMENTS.forEach(function (achievement) {
@@ -823,9 +840,11 @@
 
   function checkProgress(silent) {
     let unlockedAny = false;
+    const clickDisabled = getChallenge(state.activeChallenge).clickDisabled;
     UPGRADES.forEach(function (upgrade) {
       if (!state.unlocked[upgrade.id] && state.total >= upgrade.unlockAt) {
         state.unlocked[upgrade.id] = true;
+        if (clickDisabled && upgrade.type === 'click') return;
         if (!silent && upgrade.unlockAt > 0) {
           unlockedAny = true;
           announce('Novo item disponível: ' + upgrade.name + '.');
@@ -1223,6 +1242,7 @@
     renderCombo();
     renderSleighEvent();
     renderChallengeStatus();
+    renderHandsOffState();
     updateCards();
     renderPrestige();
     renderAchievements();
@@ -1248,6 +1268,7 @@
   }
 
   function wrapGift() {
+    if (getChallenge(state.activeChallenge).clickDisabled) return;
     state.totalClicks += 1;
     registerComboClick();
     addGifts(getClickPower());
@@ -1260,6 +1281,7 @@
 
   function onWrapPointerDown(event) {
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    if (getChallenge(state.activeChallenge).clickDisabled) return;
     suppressWrapClickUntil = performance.now() + 400;
     wrapGift();
   }
@@ -1293,6 +1315,7 @@
   function buyUpgrade(id) {
     const upgrade = UPGRADES.find(function (item) { return item.id === id; });
     if (!upgrade) return;
+    if (upgrade.type === 'click' && getChallenge(state.activeChallenge).clickDisabled) return;
     const plan = getPurchasePlan(upgrade, state.owned[id], state.gifts);
     if (!plan.canBuy) {
       announce('Presentes insuficientes. Faltam ' + formatNumber(Math.ceil(plan.cost - state.gifts), true) + ' para comprar ' + plan.count + ' unidades de ' + upgrade.name + '.');
@@ -1341,8 +1364,12 @@
     state.seasonClickBonus = 0;
     state.seasonAutoBonus = 0;
     state.owned[PRESTIGE.startingHelperId] = getEffects().startingHelpers;
+    if (getChallenge(state.activeChallenge).clickDisabled) {
+      state.owned[PRESTIGE.startingHelperId] = Math.max(1, state.owned[PRESTIGE.startingHelperId]);
+    }
     state.gifts = getEffects().startingGifts;
     resetViewCaches();
+    ensureMissions();
     checkProgress(true);
   }
 
@@ -1356,6 +1383,7 @@
     state.newYearUnlocked = true;
     if (completedChallenge !== 'none') state.completedChallenges[completedChallenge] = true;
     state.activeChallenge = getChallenge(selectedChallenge).id;
+    ensureMissions();
     checkAchievements(false);
     startNewSeason();
     audio.playPrestige();
@@ -1654,7 +1682,7 @@
     const byId = function (id) { return document.getElementById(id); };
     Object.assign(els, {
       counter: byId('gift-counter'), rate: byId('rate-value'), clickPower: byId('click-power'),
-      wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
+      wrapButton: byId('wrap-gift-button'), handsOffNotice: byId('hands-off-notice'), clickUpgradeTitle: byId('click-upgrade-title'), liveRegion: byId('live-region'),
       missionList: byId('mission-list'), missionsClaimButton: byId('missions-claim-button'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
       toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyUpgradeList: byId('toy-upgrade-list'),
