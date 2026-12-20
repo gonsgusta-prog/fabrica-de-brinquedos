@@ -3,7 +3,12 @@
   --text: #F8FAFC; --muted: #C3CEE0; --gold: #FFD166; --mint: #6EE7B7; --ink: #0E1525;
   --tab-bar-height: calc(9.5rem + env(safe-area-inset-bottom));
 }
-* { box-sizing: border-box; }
+*, *::before, *::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 [hidden] { display: none !important; }
 html { font-size: 100%; overscroll-behavior-y: none; }
 body {

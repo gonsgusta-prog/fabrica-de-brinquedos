@@ -1590,6 +1590,7 @@
   }
 
   function bindEvents() {
+    document.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
     els.wrapButton.addEventListener('pointerup', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointercancel', onWrapPointerRelease);
