@@ -50,7 +50,7 @@
       <div class="card counter-card">
         <p class="counter-label">Presentes embrulhados</p>
         <p id="gift-counter" class="counter-value">0</p>
-        <p class="rate-line"><span id="rate-value">0</span> por segundo</p>
+        <p class="rate-line"><span aria-hidden="true"><span id="rate-value">0</span> por segundo</span><span id="rate-spoken" class="visually-hidden">0 presentes por segundo</span></p>
       </div>
 
       <p id="snowstorm-status" class="snowstorm-status" hidden></p>
@@ -98,7 +98,7 @@
       <ul id="auto-upgrade-list" class="upgrade-list"></ul>
       <section id="toy-upgrades-section" hidden>
         <h2 class="section-title">Brinquedos prontos</h2>
-        <p id="toys-production-line" class="balance-line">Brinquedos: 0 (0 por segundo)</p>
+        <p id="toys-production-line" class="balance-line"><span id="toys-production-visible" aria-hidden="true">Brinquedos: 0 (0 por segundo)</span><span id="toys-production-spoken" class="visually-hidden">0 brinquedos prontos, produzindo 0 brinquedos por segundo</span></p>
         <ul id="toy-upgrade-list" class="upgrade-list"></ul>
       </section>
     </section>
@@ -259,7 +259,7 @@
   <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
   <dialog id="prestige-dialog" class="dialog" aria-labelledby="prestige-dialog-title" aria-describedby="prestige-dialog-desc">
-    <h2 id="prestige-dialog-title" class="dialog-title">Entregar presentes e reiniciar a oficina?</h2>
+    <h2 id="prestige-dialog-title" class="dialog-title" tabindex="-1">Entregar presentes e reiniciar a oficina?</h2>
     <div id="prestige-dialog-desc" class="dialog-desc">
       <p id="prestige-dialog-gain"></p>
       <p>Você perde: seus presentes, as melhorias da oficina e o progresso desta temporada.</p>
@@ -272,7 +272,7 @@
   </dialog>
 
   <dialog id="new-year-dialog" class="dialog" aria-labelledby="new-year-dialog-title" aria-describedby="new-year-dialog-desc">
-    <h2 id="new-year-dialog-title" class="dialog-title">Celebrar a Véspera de Ano Novo?</h2>
+    <h2 id="new-year-dialog-title" class="dialog-title" tabindex="-1">Celebrar a Véspera de Ano Novo?</h2>
     <div id="new-year-dialog-desc" class="dialog-desc">
       <p id="new-year-dialog-gain"></p>
       <p>Você perde: presentes, melhorias da oficina, marcos, baús pendentes, brinquedos prontos, Estrelas de Natal e a Loja de Estrelas, incluindo seus descontos e outras melhorias permanentes.</p>

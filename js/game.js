@@ -121,7 +121,11 @@
   }
 
   function giftsText(amount, spoken) {
-    return formatNumber(amount, spoken) + (Math.floor(amount) === 1 ? ' presente' : ' presentes');
+    return quantityText(amount, 'presente', 'presentes', spoken);
+  }
+
+  function quantityText(amount, singular, plural, spoken, decimals) {
+    return formatNumber(amount, spoken, decimals) + (amount === 1 ? ' ' + singular : ' ' + plural);
   }
 
   function starsLabel(count, spoken) {
@@ -279,8 +283,8 @@
   // Stars, bonus and prestige status are only spoken once they matter: after the first Christmas or once the goal is reached.
   function announceStatus() {
     const info = getPrestigeInfo();
-    let message = 'Você tem ' + formatNumber(state.gifts, true) + ' presentes. Produção: ' +
-      formatNumber(getRate(), true, 1) + ' por segundo. Cada clique rende ' + formatPower(getClickPower(), true) + '.';
+    let message = 'Você tem ' + formatNumber(state.gifts, true) + ' presentes. Produção automática: ' +
+      quantityText(getRate(), 'presente', 'presentes', true, 1) + ' por segundo. Cada clique rende ' + formatPower(getClickPower(), true) + ' presentes.';
     if (state.christmases > 0 || info.available || state.newYearUnlocked) {
       const prestigeText = info.available
         ? 'Prestígio disponível: se você entregar os presentes agora, ganha ' + starsLabel(info.gain, true) + '.'
@@ -289,7 +293,7 @@
         'Natais celebrados: ' + formatNumber(state.christmases, true) + '. ' + prestigeText;
     }
     if (state.newYearUnlocked) {
-      message += ' Brinquedos prontos: ' + formatNumber(state.toys, true) + ', produzindo ' + formatNumber(getToyRate(), true, 1) +
+      message += ' Brinquedos prontos: ' + formatNumber(state.toys, true) + ', produzindo ' + quantityText(getToyRate(), 'brinquedo', 'brinquedos', true, 1) +
         ' por segundo. Fogos de Artifício: ' + formatNumber(state.fireworks, true) + ', com bônus de ' +
         formatNumber((getFireworkMultiplier() - 1) * 100, true) + ' por cento.';
     }
@@ -430,7 +434,7 @@
       return 'Cada nível: +' + formatPower(each) + ' por clique. Total: +' + formatPower(each * level) + '.';
     }
     const each = upgrade.power * star * firework * effects.autoMultiplier;
-    return 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * level) + ' por segundo.';
+    return 'Cada unidade: ' + quantityText(each, 'presente', 'presentes', true, 1) + ' por segundo. Total: ' + quantityText(each * level, 'presente', 'presentes', true, 1) + ' por segundo.';
   }
 
   function updateCards() {
@@ -499,7 +503,7 @@
       card.item.hidden = !unlocked;
       card.level.textContent = 'Nível ' + owned;
       const each = upgrade.power * getStarMultiplier() * getFireworkMultiplier() * effects.autoMultiplier;
-      card.effect.textContent = 'Cada unidade: ' + formatPower(each) + ' por segundo. Total: ' + formatPower(each * owned) + ' por segundo.';
+      card.effect.textContent = 'Cada unidade: ' + quantityText(each, 'brinquedo', 'brinquedos', true, 1) + ' por segundo. Total: ' + quantityText(each * owned, 'brinquedo', 'brinquedos', true, 1) + ' por segundo.';
       card.item.classList.toggle('is-affordable', affordable);
       card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
       card.button.textContent = (affordable ? 'Comprar ' : 'Custa ') + purchaseLabel(plan);
@@ -1022,8 +1026,11 @@
   }
 
   function renderToyProduction() {
-    setText(els.toyProductionLine, 'toys-production', 'Brinquedos: ' + formatNumber(state.toys) +
-      ' (' + formatNumber(getToyRate(), false, 1) + ' por segundo)');
+    const toyRate = getToyRate();
+    setText(els.toyProductionVisible, 'toys-production-visible', 'Brinquedos: ' + formatNumber(state.toys) +
+      ' (' + formatNumber(toyRate, false, 1) + ' por segundo)');
+    setText(els.toyProductionSpoken, 'toys-production-spoken', formatNumber(state.toys, true) + ' brinquedos prontos, produzindo ' +
+      quantityText(toyRate, 'brinquedo', 'brinquedos', true, 1) + ' por segundo');
   }
 
   function renderWorkshopStats() {
@@ -1032,7 +1039,7 @@
     setText(els.statsPlayTime, 'stats-play-time', state.playTimeSeconds > 0 ? formatDuration(state.playTimeSeconds) : '0 segundos');
     setText(els.statsTotalClicks, 'stats-total-clicks', formatNumber(state.totalClicks));
     setText(els.statsLifetimeGifts, 'stats-lifetime-gifts', giftsText(state.lifetimeGifts));
-    setText(els.statsBestRate, 'stats-best-rate', formatNumber(state.bestRate, false, 1) + ' por segundo');
+    setText(els.statsBestRate, 'stats-best-rate', quantityText(state.bestRate, 'presente', 'presentes', true, 1) + ' por segundo');
     setText(els.statsBestSeasonTotal, 'stats-best-season-total', formatNumber(state.bestSeasonTotal));
     setText(els.statsSnowstormsSeen, 'stats-snowstorms-seen', formatNumber(state.snowstormsSeen));
     setText(els.statsChestsOpened, 'stats-chests-opened', formatNumber(state.chestsOpened));
@@ -1091,7 +1098,9 @@
   function renderAll() {
     renderWorkshopStats();
     setText(els.counter, 'counter', formatNumber(state.gifts));
-    setText(els.rate, 'rate', formatNumber(getRate(), false, 1));
+    const rate = getRate();
+    setText(els.rate, 'rate', formatNumber(rate, false, 1));
+    setText(els.rateSpoken, 'rate-spoken', quantityText(rate, 'presente', 'presentes', true, 1) + ' por segundo');
     setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
     setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
     renderProgress();
@@ -1158,8 +1167,8 @@
     checkAchievements(false);
     audio.playBuy();
     const effect = upgrade.type === 'click'
-      ? 'Agora cada clique rende ' + formatPower(getClickPower(), true) + '.'
-      : 'Produção agora: ' + formatNumber(getRate(), true, 1) + ' por segundo.';
+      ? 'Agora cada clique rende ' + quantityText(getClickPower(), 'presente', 'presentes', true, 1) + '.'
+      : 'Produção agora: ' + quantityText(getRate(), 'presente', 'presentes', true, 1) + ' por segundo.';
     announce(plan.count + ' unidades de ' + upgrade.name + ' compradas. Nível ' + state.owned[id] + '. ' + effect);
     renderAll();
     saveState();
@@ -1177,7 +1186,7 @@
     state.toyOwned[id] += plan.count;
     audio.playBuy();
     announce(plan.count + ' unidades de ' + upgrade.name + ' compradas. Nível ' + state.toyOwned[id] + '. Produção de brinquedos agora: ' +
-      formatNumber(getToyRate(), true, 1) + ' por segundo.');
+      quantityText(getToyRate(), 'brinquedo', 'brinquedos', true, 1) + ' por segundo.');
     renderAll();
     saveState();
   }
@@ -1267,7 +1276,7 @@
       formatBonus(state.starsEarned) + ' para ' + formatBonus(state.starsEarned + info.gain) + '.';
     dialog.returnValue = '';
     dialog.showModal();
-    els.prestigeCancel.focus();
+    els.prestigeDialogTitle.focus();
   }
 
   function confirmPrestige() {
@@ -1296,7 +1305,7 @@
       formatNumber(getFireworkMultiplier(), true, 2) + ' para ' + formatNumber(TF.getFireworkBonus(state.fireworksEarned + info.gain), true, 2) + ' vezes.';
     dialog.returnValue = '';
     dialog.showModal();
-    els.newYearCancel.focus();
+    els.newYearDialogTitle.focus();
   }
 
   function confirmNewYear() {
@@ -1503,10 +1512,10 @@
   function cacheElements() {
     const byId = function (id) { return document.getElementById(id); };
     Object.assign(els, {
-      counter: byId('gift-counter'), rate: byId('rate-value'), clickPower: byId('click-power'),
+      counter: byId('gift-counter'), rate: byId('rate-value'), rateSpoken: byId('rate-spoken'), clickPower: byId('click-power'),
       wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
-      toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyUpgradeList: byId('toy-upgrade-list'),
+      toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyProductionVisible: byId('toys-production-visible'), toyProductionSpoken: byId('toys-production-spoken'), toyUpgradeList: byId('toy-upgrade-list'),
       statsPlayTime: byId('stats-play-time'), statsTotalClicks: byId('stats-total-clicks'), statsLifetimeGifts: byId('stats-lifetime-gifts'),
       statsBestRate: byId('stats-best-rate'), statsBestSeasonTotal: byId('stats-best-season-total'), statsSnowstormsSeen: byId('stats-snowstorms-seen'),
       statsChestsOpened: byId('stats-chests-opened'),
@@ -1531,11 +1540,11 @@
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
       prestigeNextText: byId('prestige-next-text'), prestigeFill: byId('prestige-fill'),
       prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), starShopLocked: byId('star-shop-locked'),
-      prestigeDialog: byId('prestige-dialog'), prestigeDialogGain: byId('prestige-dialog-gain'),
+      prestigeDialog: byId('prestige-dialog'), prestigeDialogTitle: byId('prestige-dialog-title'), prestigeDialogGain: byId('prestige-dialog-gain'),
       prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
       newYearCard: byId('new-year-card'), newYearGoalText: byId('new-year-goal-text'), newYearGainText: byId('new-year-gain-text'),
       newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
-      newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
+      newYearDialog: byId('new-year-dialog'), newYearDialogTitle: byId('new-year-dialog-title'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
       offlineDialog: byId('offline-dialog'), offlineTitle: byId('offline-title'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
       dailyRewardDialog: byId('daily-reward-dialog'), dailyRewardTitle: byId('daily-reward-title'), dailyRewardText: byId('daily-reward-text'), dailyRewardClaim: byId('daily-reward-claim-button'),
