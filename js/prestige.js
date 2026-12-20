@@ -13,12 +13,6 @@
     startingHelperId: 'elf-helper'
   };
 
-  TF.CHALLENGES = [
-    { id: 'none', name: 'Temporada Normal', description: 'Sem restrições extras.', bonusMultiplier: 1 },
-    { id: 'harsh-winter', name: 'Inverno Rigoroso', description: 'Melhorias da oficina custam 50% mais caro. Recompensa: +50% de bônus permanente enquanto ativo.', costMultiplier: 1.5, bonusMultiplier: 1.5 },
-    { id: 'hands-off', name: 'Oficina Autônoma', description: 'Cliques manuais rendem apenas +1 presente base. Recompensa: +75% na produção automática.', clickDisabled: true, autoBonusMultiplier: 1.75 }
-  ];
-
   // Stars for one season: floor(cbrt(seasonTotal / goal)).
   // 5.000 gifts = 1 star, 40.000 = 2, 135.000 = 3 ... (goal * stars cubed).
   TF.getStarsForTotal = function (seasonTotal) {
