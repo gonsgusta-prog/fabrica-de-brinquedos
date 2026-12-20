@@ -28,11 +28,13 @@
   <h1 class="visually-hidden">Fábrica de Brinquedos</h1>
 
   <main class="main">
-    <section id="offline-banner" class="offline-banner" aria-labelledby="offline-title" hidden>
-      <h2 id="offline-title" class="card-title">Bem-vindo de volta</h2>
+    <dialog id="offline-dialog" class="dialog offline-dialog" aria-labelledby="offline-title" aria-describedby="offline-text">
+      <h2 id="offline-title" class="dialog-title">Produção durante sua ausência</h2>
       <p id="offline-text" class="offline-text"></p>
-      <button type="button" id="offline-close-button" class="ctrl-button">Fechar aviso</button>
-    </section>
+      <div class="dialog-actions">
+        <button type="button" id="offline-collect-button" class="ctrl-button primary-button">Coletar produção</button>
+      </div>
+    </dialog>
 
     <section id="panel-game" class="panel" role="tabpanel" aria-labelledby="tab-game">
       <h2 class="visually-hidden" tabindex="-1" data-tab-focus>Jogo</h2>

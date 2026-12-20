@@ -1289,7 +1289,11 @@
     els.offlineText.textContent = 'Você ficou fora por ' + formatDuration(awaySeconds) + '. Enquanto isso, a fábrica embrulhou ' +
       giftsText(earned) + (toyEarned >= 1 ? ' e produziu ' + formatNumber(toyEarned) + ' brinquedos prontos.' : '.') + (awaySeconds > capSeconds
         ? ' A fábrica trabalha sozinha por no máximo ' + capHours + ' horas.' : '');
-    els.offlineBanner.hidden = false;
+    if (!els.offlineDialog.open) {
+      if (typeof els.offlineDialog.showModal === 'function') els.offlineDialog.showModal();
+      else els.offlineDialog.setAttribute('open', '');
+    }
+    els.offlineCollect.focus();
   }
 
   // Credits time away using the same rules as the initial welcome-back calculation.
@@ -1328,7 +1332,8 @@
   }
 
   function closeOfflineNotice() {
-    els.offlineBanner.hidden = true;
+    if (typeof els.offlineDialog.close === 'function' && els.offlineDialog.open) els.offlineDialog.close('collect');
+    else els.offlineDialog.removeAttribute('open');
     // The button disappears, so focus moves to a stable place instead of falling back to the page top.
     if (activeTab === 'game') els.wrapButton.focus();
     else focusPanelStart(document.getElementById('panel-' + activeTab));
@@ -1409,7 +1414,7 @@
     state.fontStep = keep.fontStep;
     resetViewCaches();
     checkProgress(true);
-    els.offlineBanner.hidden = true;
+    if (els.offlineDialog.open) els.offlineDialog.close('reset');
     els.resetConfirm.hidden = true;
     renderAll();
     saveState();
@@ -1506,7 +1511,7 @@
       newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
       newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
-      offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
+      offlineDialog: byId('offline-dialog'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
       snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
@@ -1550,7 +1555,11 @@
     els.chestOpenAllButton.addEventListener('click', openAllChests);
     els.chestCloseButton.addEventListener('click', function () { els.chestDialog.close('continue'); });
     els.chestDialog.addEventListener('close', onChestDialogClose);
-    els.offlineClose.addEventListener('click', closeOfflineNotice);
+    els.offlineCollect.addEventListener('click', closeOfflineNotice);
+    els.offlineDialog.addEventListener('close', function () {
+      if (activeTab === 'game') els.wrapButton.focus();
+      else focusPanelStart(document.getElementById('panel-' + activeTab));
+    });
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });
     els.muteButton.addEventListener('click', toggleMute);
