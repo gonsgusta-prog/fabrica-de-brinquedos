@@ -108,73 +108,94 @@
     </section>
 
     <section id="panel-upgrades" class="panel" role="tabpanel" aria-labelledby="tab-upgrades" hidden>
-      <p class="balance-line" tabindex="-1" data-tab-focus>Presentes: <span id="upgrades-balance" class="balance-value">0</span></p>
-      <div class="buy-mode-group" role="group" aria-label="Quantidade de compra">
-        <button type="button" class="buy-mode-button" data-buy-mode="1" aria-pressed="true">1x</button>
-        <button type="button" class="buy-mode-button" data-buy-mode="10" aria-pressed="false">10x</button>
-        <button type="button" class="buy-mode-button" data-buy-mode="max" aria-pressed="false">Máx</button>
+      <div class="upgrades-sticky-header">
+        <p class="balance-line" tabindex="-1" data-tab-focus>Presentes: <span id="upgrades-balance" class="balance-value">0</span></p>
+        <div class="buy-mode-group" role="group" aria-label="Quantidade de compra">
+          <button type="button" class="buy-mode-button" data-buy-mode="1" aria-pressed="true">1x</button>
+          <button type="button" class="buy-mode-button" data-buy-mode="10" aria-pressed="false">10x</button>
+          <button type="button" class="buy-mode-button" data-buy-mode="max" aria-pressed="false">Máx</button>
+        </div>
+        <div id="upgrade-sub-tabs" class="sub-tab-bar" role="tablist" aria-label="Categorias de melhorias">
+          <button type="button" id="upgrade-sub-tab-click" class="sub-tab-button" role="tab" aria-selected="true" aria-controls="upgrade-subpanel-click" data-upgrade-sub-tab="click">Cliques <span id="upgrade-sub-badge-click" class="tab-badge" hidden></span></button>
+          <button type="button" id="upgrade-sub-tab-auto" class="sub-tab-button" role="tab" aria-selected="false" aria-controls="upgrade-subpanel-auto" data-upgrade-sub-tab="auto">Produção <span id="upgrade-sub-badge-auto" class="tab-badge" hidden></span></button>
+          <button type="button" id="upgrade-sub-tab-toys" class="sub-tab-button" role="tab" aria-selected="false" aria-controls="toy-upgrades-section" data-upgrade-sub-tab="toys" hidden>Brinquedos <span id="upgrade-sub-badge-toys" class="tab-badge" hidden></span></button>
+        </div>
       </div>
-      <h2 class="section-title">Melhorias de clique</h2>
-      <ul id="click-upgrade-list" class="upgrade-list"></ul>
-      <h2 class="section-title">Linha de produção</h2>
-      <ul id="auto-upgrade-list" class="upgrade-list"></ul>
-      <section id="toy-upgrades-section" hidden>
-        <h2 class="section-title">Brinquedos prontos</h2>
+      <div id="upgrade-subpanel-click" class="sub-tab-panel" role="tabpanel" aria-labelledby="upgrade-sub-tab-click">
+        <h2 id="click-upgrades-title" class="section-title" tabindex="-1" data-tab-focus>Melhorias de clique</h2>
+        <ul id="click-upgrade-list" class="upgrade-list"></ul>
+      </div>
+      <div id="upgrade-subpanel-auto" class="sub-tab-panel" role="tabpanel" aria-labelledby="upgrade-sub-tab-auto" hidden>
+        <h2 id="auto-upgrades-title" class="section-title" tabindex="-1" data-tab-focus>Linha de produção</h2>
+        <ul id="auto-upgrade-list" class="upgrade-list"></ul>
+      </div>
+      <section id="toy-upgrades-section" class="sub-tab-panel" role="tabpanel" aria-labelledby="upgrade-sub-tab-toys" hidden>
+        <h2 id="toys-upgrades-title" class="section-title" tabindex="-1" data-tab-focus>Brinquedos prontos</h2>
         <p id="toys-production-line" class="balance-line"><span id="toys-production-visible" aria-hidden="true">Brinquedos: 0 (0 por segundo)</span><span id="toys-production-spoken" class="visually-hidden">0 brinquedos prontos, produzindo 0 brinquedos por segundo</span></p>
         <ul id="toy-upgrade-list" class="upgrade-list"></ul>
       </section>
     </section>
 
     <section id="panel-stars" class="panel" role="tabpanel" aria-labelledby="tab-stars" hidden>
-      <h2 class="section-title" tabindex="-1" data-tab-focus>Estrelas de Natal</h2>
-
-      <div class="card stats-card">
-        <p>Estrelas para gastar: <span id="stars-balance" class="stat-value">0</span></p>
-        <p>Bônus permanente de produção: <span id="stars-bonus" class="stat-value">+0%</span></p>
-        <p>Natais celebrados: <span id="christmas-count" class="stat-value">0</span></p>
-        <p id="new-year-stats" hidden>Fogos de Artifício: <span id="fireworks-balance" class="stat-value">0</span></p>
-        <p id="firework-bonus-stats" hidden>Bônus de Fogos: <span id="firework-bonus" class="stat-value">+0%</span></p>
-        <p id="new-year-count-stats" hidden>Viradas celebradas: <span id="new-year-count" class="stat-value">0</span></p>
-        <p class="card-note">Gastar Estrelas na loja não diminui o seu bônus.</p>
+      <div id="stars-sub-tabs" class="sub-tab-bar" role="tablist" aria-label="Categorias de prestígio">
+        <button type="button" id="stars-sub-tab-christmas" class="sub-tab-button" role="tab" aria-selected="true" aria-controls="stars-subpanel-christmas" data-stars-sub-tab="christmas">Noite de Natal <span id="stars-sub-badge-christmas" class="tab-badge" hidden></span></button>
+        <button type="button" id="stars-sub-tab-new-year" class="sub-tab-button" role="tab" aria-selected="false" aria-controls="stars-subpanel-new-year" data-stars-sub-tab="new-year" hidden>Véspera de Ano Novo <span id="stars-sub-badge-new-year" class="tab-badge" hidden></span></button>
       </div>
 
-      <div class="card prestige-card">
-        <h3 class="card-title">Noite de Natal</h3>
-        <p>Entregue todos os presentes e recomece a oficina do zero. Em troca, você ganha Estrelas de Natal. Cada Estrela aumenta para sempre em <span id="bonus-per-star">10%</span> tudo o que você produz, nos cliques e na fábrica.</p>
-        <ul class="prestige-list">
-          <li>Você perde: presentes, melhorias da oficina e o progresso da temporada.</li>
-          <li>Você mantém: Estrelas de Natal, melhorias da Loja de Estrelas e o número de Natais celebrados.</li>
-        </ul>
-        <div id="prestige-status" class="prestige-status">
-          <p id="prestige-goal-text"></p>
-          <p id="prestige-gain-text" class="prestige-gain"></p>
-          <p id="prestige-next-text"></p>
-          <div class="bar" aria-hidden="true"><div id="prestige-fill" class="bar-fill bar-fill-gold"></div></div>
+      <div id="stars-subpanel-christmas" class="sub-tab-panel" role="tabpanel" aria-labelledby="stars-sub-tab-christmas">
+        <h2 class="visually-hidden" tabindex="-1" data-tab-focus>Noite de Natal</h2>
+        <div class="card stats-card">
+          <p>Estrelas para gastar: <span id="stars-balance" class="stat-value">0</span></p>
+          <p>Bônus permanente de produção: <span id="stars-bonus" class="stat-value">+0%</span></p>
+          <p>Natais celebrados: <span id="christmas-count" class="stat-value">0</span></p>
+          <p class="card-note">Gastar Estrelas na loja não diminui o seu bônus.</p>
         </div>
-        <button type="button" id="prestige-button" class="prestige-button" aria-disabled="true" aria-describedby="prestige-status">Entregar Presentes e Reiniciar Oficina</button>
-      </div>
-
-      <div id="new-year-card" class="card prestige-card" hidden>
-        <h3 class="card-title">Véspera de Ano Novo</h3>
-        <p>Troque os brinquedos prontos desta temporada por Fogos de Artifício permanentes e recomece toda a jornada natalina.</p>
-        <ul class="prestige-list">
-          <li>Você perde: presentes, melhorias da oficina, marcos, baús, brinquedos prontos, melhorias da Loja de Estrelas e Estrelas de Natal.</li>
-          <li>Você mantém: Fogos de Artifício, conquistas, contadores vitalícios, configurações e o presente diário.</li>
-        </ul>
-        <div id="new-year-status" class="prestige-status">
-          <p id="new-year-goal-text"></p>
-          <p id="new-year-gain-text" class="prestige-gain"></p>
-          <p id="new-year-next-text"></p>
-          <div class="bar" aria-hidden="true"><div id="new-year-fill" class="bar-fill bar-fill-gold"></div></div>
+        <div class="card prestige-card">
+          <h3 class="card-title">Noite de Natal</h3>
+          <p>Entregue todos os presentes e recomece a oficina do zero. Em troca, você ganha Estrelas de Natal. Cada Estrela aumenta para sempre em <span id="bonus-per-star">10%</span> tudo o que você produz, nos cliques e na fábrica.</p>
+          <ul class="prestige-list">
+            <li>Você perde: presentes, melhorias da oficina e o progresso da temporada.</li>
+            <li>Você mantém: Estrelas de Natal, melhorias da Loja de Estrelas e o número de Natais celebrados.</li>
+          </ul>
+          <div id="prestige-status" class="prestige-status">
+            <p id="prestige-goal-text"></p>
+            <p id="prestige-gain-text" class="prestige-gain"></p>
+            <p id="prestige-next-text"></p>
+            <div class="bar" aria-hidden="true"><div id="prestige-fill" class="bar-fill bar-fill-gold"></div></div>
+          </div>
+          <button type="button" id="prestige-button" class="prestige-button" aria-disabled="true" aria-describedby="prestige-status">Entregar Presentes e Reiniciar Oficina</button>
         </div>
-        <button type="button" id="new-year-button" class="prestige-button" aria-disabled="true" aria-describedby="new-year-status">Celebrar Véspera de Ano Novo</button>
+
+        <h2 class="section-title">Loja de Estrelas</h2>
+        <div id="star-shop-locked" class="card locked-card">
+          <p>Loja de Estrelas bloqueada. Faça seu primeiro prestígio (Noite de Natal) para ganhar Estrelas e liberar as melhorias permanentes.</p>
+        </div>
+        <ul id="star-upgrade-list" class="upgrade-list" hidden></ul>
       </div>
 
-      <h2 class="section-title">Loja de Estrelas</h2>
-      <div id="star-shop-locked" class="card locked-card">
-        <p>Loja de Estrelas bloqueada. Faça seu primeiro prestígio (Noite de Natal) para ganhar Estrelas e liberar as melhorias permanentes.</p>
+      <div id="stars-subpanel-new-year" class="sub-tab-panel" role="tabpanel" aria-labelledby="stars-sub-tab-new-year" hidden>
+        <h2 class="visually-hidden" tabindex="-1" data-tab-focus>Véspera de Ano Novo</h2>
+        <div id="new-year-stats-card" class="card stats-card" hidden>
+          <p id="new-year-stats">Fogos de Artifício: <span id="fireworks-balance" class="stat-value">0</span></p>
+          <p id="firework-bonus-stats">Bônus de Fogos: <span id="firework-bonus" class="stat-value">+0%</span></p>
+          <p id="new-year-count-stats">Viradas celebradas: <span id="new-year-count" class="stat-value">0</span></p>
+        </div>
+        <div id="new-year-card" class="card prestige-card" hidden>
+          <h3 class="card-title">Véspera de Ano Novo</h3>
+          <p>Troque os brinquedos prontos desta temporada por Fogos de Artifício permanentes e recomece toda a jornada natalina.</p>
+          <ul class="prestige-list">
+            <li>Você perde: presentes, melhorias da oficina, marcos, baús, brinquedos prontos, melhorias da Loja de Estrelas e Estrelas de Natal.</li>
+            <li>Você mantém: Fogos de Artifício, conquistas, contadores vitalícios, configurações e o presente diário.</li>
+          </ul>
+          <div id="new-year-status" class="prestige-status">
+            <p id="new-year-goal-text"></p>
+            <p id="new-year-gain-text" class="prestige-gain"></p>
+            <p id="new-year-next-text"></p>
+            <div class="bar" aria-hidden="true"><div id="new-year-fill" class="bar-fill bar-fill-gold"></div></div>
+          </div>
+          <button type="button" id="new-year-button" class="prestige-button" aria-disabled="true" aria-describedby="new-year-status">Celebrar Véspera de Ano Novo</button>
+        </div>
       </div>
-      <ul id="star-upgrade-list" class="upgrade-list" hidden></ul>
     </section>
 
     <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>

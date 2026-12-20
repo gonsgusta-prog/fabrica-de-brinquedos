@@ -450,15 +450,26 @@
     return 'Cada unidade: ' + quantityText(each, 'presente', 'presentes', true, 1) + ' por segundo. Total: ' + quantityText(each * level, 'presente', 'presentes', true, 1) + ' por segundo.';
   }
 
+  function setSubTabAlert(tab, badge, hasAlert) {
+    if (!tab || !badge) return;
+    badge.hidden = !hasAlert;
+    tab.classList.toggle('has-alert', hasAlert);
+    tab.setAttribute('aria-label', tab.textContent.trim() + (hasAlert ? ', há disponibilidade' : ''));
+  }
+
   function updateCards() {
     const effects = getEffects();
     const effectsKey = getStarMultiplier() + '|' + getFireworkMultiplier() + '|' + effects.clickMultiplier + '|' + effects.autoMultiplier + '|' + buyMode;
-    let anyAffordable = false;
+    let clickAffordable = false;
+    let autoAffordable = false;
     UPGRADES.forEach(function (upgrade) {
       const card = cards[upgrade.id];
       const owned = state.owned[upgrade.id];
       const plan = getPurchasePlan(upgrade, owned, state.gifts, effects);
-      if (plan.canBuy && state.unlocked[upgrade.id]) anyAffordable = true;
+      if (plan.canBuy && state.unlocked[upgrade.id]) {
+        if (upgrade.type === 'click') clickAffordable = true;
+        else autoAffordable = true;
+      }
       card.item.hidden = !state.unlocked[upgrade.id];
       const key = owned + '|' + plan.count + '|' + plan.cost + '|' + plan.canBuy + '|' + effectsKey;
       if (card.key === key) return;
@@ -472,7 +483,12 @@
         ? 'Comprar ' + plan.count + ' unidades de ' + upgrade.name + ' por ' + formatNumber(plan.cost, true) + ' presentes'
         : upgrade.name + ', ainda indisponível para esta quantidade. Custa ' + plan.count + ' unidades por ' + formatNumber(plan.cost, true) + ' presentes');
     });
-    if (updateToyCards(effects, effectsKey)) anyAffordable = true;
+    const toyAffordable = updateToyCards(effects, effectsKey);
+    syncUpgradeSubTabs();
+    setSubTabAlert(els.upgradeSubTabClick, els.upgradeSubBadgeClick, clickAffordable);
+    setSubTabAlert(els.upgradeSubTabAuto, els.upgradeSubBadgeAuto, autoAffordable);
+    setSubTabAlert(els.upgradeSubTabToys, els.upgradeSubBadgeToys, toyAffordable);
+    const anyAffordable = clickAffordable || autoAffordable || toyAffordable;
     els.upgradeBadge.hidden = !anyAffordable;
     els.upgradeBadgeSr.hidden = !anyAffordable;
     els.upgradeTab.classList.toggle('has-alert', anyAffordable);
@@ -500,7 +516,7 @@
 
   function updateToyCards(effects, effectsKey) {
     const visible = state.newYearUnlocked;
-    els.toyUpgradesSection.hidden = !visible;
+    els.toyUpgradesSection.hidden = !visible || activeUpgradeSubTab !== 'toys';
     if (!visible) return false;
     let anyAffordable = false;
     TOY_UPGRADES.forEach(function (upgrade) {
@@ -1083,12 +1099,11 @@
     const info = getPrestigeInfo();
     const newYearInfo = getNewYearInfo();
     const newYearVisible = state.newYearUnlocked;
+    syncStarsSubTabs();
     setText(els.starsBalance, 'stars-balance', formatNumber(state.stars));
     setText(els.starsBonus, 'stars-bonus', formatBonus(state.starsEarned));
     setText(els.christmasCount, 'christmas-count', formatNumber(state.christmases));
-    els.newYearStats.hidden = !newYearVisible;
-    els.fireworkBonusStats.hidden = !newYearVisible;
-    els.newYearCountStats.hidden = !newYearVisible;
+    els.newYearStatsCard.hidden = !newYearVisible;
     els.newYearCard.hidden = !newYearVisible;
     if (newYearVisible) {
       setText(els.fireworksBalance, 'fireworks-balance', formatNumber(state.fireworks));
@@ -1126,7 +1141,12 @@
     els.starShopLocked.hidden = shopUnlocked;
     els.starList.hidden = !shopUnlocked;
     const anyStarAffordable = shopUnlocked ? updateStarCards() : false;
-    els.starsBadge.hidden = !(info.available || anyStarAffordable || (newYearVisible && newYearInfo.available));
+    const christmasAlert = info.available || anyStarAffordable;
+    const newYearAlert = newYearVisible && newYearInfo.available;
+    setSubTabAlert(els.starsSubTabChristmas, els.starsSubBadgeChristmas, christmasAlert);
+    setSubTabAlert(els.starsSubTabNewYear, els.starsSubBadgeNewYear, newYearAlert);
+    els.starsBadge.hidden = !(christmasAlert || newYearAlert);
+    els.starsTab.classList.toggle('has-alert', christmasAlert || newYearAlert);
   }
 
   function renderAll() {
@@ -1557,6 +1577,10 @@
   let activeTab = 'game';
   // Só em memória (sem localStorage): posição de rolagem de cada aba nesta sessão.
   const tabScrollPositions = { game: 0, upgrades: 0, stars: 0, settings: 0, achievements: 0, info: 0 };
+  let activeUpgradeSubTab = 'click';
+  let activeStarsSubTab = 'christmas';
+  const upgradeSubTabScrollPositions = { click: 0, auto: 0, toys: 0 };
+  const starsSubTabScrollPositions = { christmas: 0, 'new-year': 0 };
 
   function selectTab(name, moveFocus) {
     // Guarda a rolagem da aba atual antes de trocar.
@@ -1588,6 +1612,86 @@
     if (target < 0) return;
     event.preventDefault();
     selectTab(els.tabs[target].dataset.tab, true);
+  }
+
+  function syncUpgradeSubTabs() {
+    if (!state.newYearUnlocked && activeUpgradeSubTab === 'toys') activeUpgradeSubTab = 'click';
+    els.upgradeSubTabs.forEach(function (tab) {
+      const active = tab.dataset.upgradeSubTab === activeUpgradeSubTab;
+      tab.hidden = tab.dataset.upgradeSubTab === 'toys' && !state.newYearUnlocked;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active && !tab.hidden ? 0 : -1;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active || tab.hidden;
+    });
+  }
+
+  function selectUpgradeSubTab(name, moveFocus) {
+    if ((name === 'toys' && !state.newYearUnlocked) || !['click', 'auto', 'toys'].includes(name)) name = 'click';
+    const changed = activeUpgradeSubTab !== name;
+    upgradeSubTabScrollPositions[activeUpgradeSubTab] = window.scrollY;
+    activeUpgradeSubTab = name;
+    syncUpgradeSubTabs();
+    const button = els.upgradeSubTabs.find(function (tab) { return tab.dataset.upgradeSubTab === name; });
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    window.scrollTo(0, upgradeSubTabScrollPositions[name] || 0);
+    if (moveFocus) button.focus();
+    else focusPanelStart(panel);
+    if (changed) audio.playTab();
+  }
+
+  function onUpgradeSubTabKeydown(event) {
+    const visibleTabs = els.upgradeSubTabs.filter(function (tab) { return !tab.hidden; });
+    const index = visibleTabs.indexOf(event.currentTarget);
+    if (index < 0) return;
+    const offsets = { ArrowRight: 1, ArrowLeft: -1 };
+    let target = -1;
+    if (offsets[event.key]) target = (index + offsets[event.key] + visibleTabs.length) % visibleTabs.length;
+    else if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = visibleTabs.length - 1;
+    if (target < 0) return;
+    event.preventDefault();
+    selectUpgradeSubTab(visibleTabs[target].dataset.upgradeSubTab, true);
+  }
+
+  function syncStarsSubTabs() {
+    if (!state.newYearUnlocked && activeStarsSubTab === 'new-year') activeStarsSubTab = 'christmas';
+    els.starsSubTabs.forEach(function (tab) {
+      const active = tab.dataset.starsSubTab === activeStarsSubTab;
+      tab.hidden = tab.dataset.starsSubTab === 'new-year' && !state.newYearUnlocked;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active && !tab.hidden ? 0 : -1;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active || tab.hidden;
+    });
+  }
+
+  function selectStarsSubTab(name, moveFocus) {
+    if ((name === 'new-year' && !state.newYearUnlocked) || !['christmas', 'new-year'].includes(name)) name = 'christmas';
+    const changed = activeStarsSubTab !== name;
+    starsSubTabScrollPositions[activeStarsSubTab] = window.scrollY;
+    activeStarsSubTab = name;
+    syncStarsSubTabs();
+    const button = els.starsSubTabs.find(function (tab) { return tab.dataset.starsSubTab === name; });
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    window.scrollTo(0, starsSubTabScrollPositions[name] || 0);
+    if (moveFocus) button.focus();
+    else focusPanelStart(panel);
+    if (changed) audio.playTab();
+  }
+
+  function onStarsSubTabKeydown(event) {
+    const visibleTabs = els.starsSubTabs.filter(function (tab) { return !tab.hidden; });
+    const index = visibleTabs.indexOf(event.currentTarget);
+    if (index < 0) return;
+    const offsets = { ArrowRight: 1, ArrowLeft: -1 };
+    let target = -1;
+    if (offsets[event.key]) target = (index + offsets[event.key] + visibleTabs.length) % visibleTabs.length;
+    else if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = visibleTabs.length - 1;
+    if (target < 0) return;
+    event.preventDefault();
+    selectStarsSubTab(visibleTabs[target].dataset.starsSubTab, true);
   }
 
   function observeTabBar() {
@@ -1624,13 +1728,16 @@
       tabBar: document.querySelector('.tab-bar'),
       upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
       upgradeBadgeSr: byId('upgrade-badge-sr'),
+      upgradeSubTabs: Array.from(document.querySelectorAll('[data-upgrade-sub-tab]')),
+      upgradeSubTabClick: byId('upgrade-sub-tab-click'), upgradeSubTabAuto: byId('upgrade-sub-tab-auto'), upgradeSubTabToys: byId('upgrade-sub-tab-toys'),
+      upgradeSubBadgeClick: byId('upgrade-sub-badge-click'), upgradeSubBadgeAuto: byId('upgrade-sub-badge-auto'), upgradeSubBadgeToys: byId('upgrade-sub-badge-toys'),
       buyModeButtons: Array.from(document.querySelectorAll('[data-buy-mode]')),
       achievementTab: byId('tab-achievements'), achievementBadge: byId('achievement-badge'),
       achievementBadgeSr: byId('achievement-badge-sr'), achievementsCount: byId('achievements-count'),
       achievementList: byId('achievement-list'),
-      starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
+      starsTab: byId('tab-stars'), starsBadge: byId('stars-badge'), starsBalance: byId('stars-balance'), starsBonus: byId('stars-bonus'),
       christmasCount: byId('christmas-count'), bonusPerStar: byId('bonus-per-star'),
-      newYearStats: byId('new-year-stats'), fireworkBonusStats: byId('firework-bonus-stats'), newYearCountStats: byId('new-year-count-stats'),
+      newYearStatsCard: byId('new-year-stats-card'), newYearStats: byId('new-year-stats'), fireworkBonusStats: byId('firework-bonus-stats'), newYearCountStats: byId('new-year-count-stats'),
       fireworksBalance: byId('fireworks-balance'), fireworkBonus: byId('firework-bonus'), newYearCount: byId('new-year-count'),
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
       prestigeNextText: byId('prestige-next-text'), prestigeFill: byId('prestige-fill'),
@@ -1641,6 +1748,9 @@
       newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
       newYearDialog: byId('new-year-dialog'), newYearDialogTitle: byId('new-year-dialog-title'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
+      starsSubTabs: Array.from(document.querySelectorAll('[data-stars-sub-tab]')),
+      starsSubTabChristmas: byId('stars-sub-tab-christmas'), starsSubTabNewYear: byId('stars-sub-tab-new-year'),
+      starsSubBadgeChristmas: byId('stars-sub-badge-christmas'), starsSubBadgeNewYear: byId('stars-sub-badge-new-year'),
       offlineDialog: byId('offline-dialog'), offlineTitle: byId('offline-title'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
       dailyRewardDialog: byId('daily-reward-dialog'), dailyRewardTitle: byId('daily-reward-title'), dailyRewardText: byId('daily-reward-text'), dailyRewardClaim: byId('daily-reward-claim-button'),
       welcomeDialog: byId('welcome-dialog'), welcomeTitle: byId('welcome-title'), welcomeFontDown: byId('welcome-font-down-button'), welcomeFontLabel: byId('welcome-font-scale-label'), welcomeFontUp: byId('welcome-font-up-button'), welcomeStart: byId('welcome-start-button'),
@@ -1669,6 +1779,14 @@
     els.tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { selectTab(tab.dataset.tab, false); });
       tab.addEventListener('keydown', onTabKeydown);
+    });
+    els.upgradeSubTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { selectUpgradeSubTab(tab.dataset.upgradeSubTab, false); });
+      tab.addEventListener('keydown', onUpgradeSubTabKeydown);
+    });
+    els.starsSubTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { selectStarsSubTab(tab.dataset.starsSubTab, false); });
+      tab.addEventListener('keydown', onStarsSubTabKeydown);
     });
     [els.clickList, els.autoList].forEach(function (list) {
       list.addEventListener('click', function (event) {
