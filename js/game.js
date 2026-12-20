@@ -957,7 +957,7 @@
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = false;
-    els.chestCloseButton.focus();
+    els.chestRewardText.focus();
     announce(rewardText(reward));
     renderAll();
     saveState();
@@ -995,7 +995,7 @@
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = true;
     els.chestCloseButton.hidden = false;
-    els.chestCloseButton.focus();
+    els.chestRewardText.focus();
     announce(summary);
     renderAll();
     saveState();
