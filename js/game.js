@@ -59,6 +59,8 @@
   const SLEIGH_MAX_DELAY = 240;
   const SLEIGH_DURATION = 20;
   const HOLD_INTERVAL_MS = 140;
+  const HOLD_COMBO_REDUCTION_MS = 5;
+  const HOLD_SNOWSTORM_REDUCTION_MS = 10;
 
   function createDefaultState() {
     const owned = {};
@@ -733,6 +735,7 @@
     if (snowstormActive || document.hidden) return;
     snowstormActive = true;
     snowstormRemaining = SNOWSTORM_DURATION;
+    refreshHoldInterval();
     state.snowstormsSeen += 1;
     audio.playSnowstormStart();
     announce('Nevasca começou! A produção automática e os cliques valem o dobro por 30 segundos.');
@@ -745,6 +748,7 @@
       if (snowstormRemaining <= 0) {
         snowstormActive = false;
         snowstormRemaining = 0;
+        refreshHoldInterval();
         scheduleSnowstorm();
         audio.playSnowstormEnd();
         announce('A Nevasca terminou. A produção voltou ao normal.');
@@ -773,6 +777,7 @@
     clearComboWindow();
     comboActive = true;
     comboRemaining = COMBO_DURATION;
+    refreshHoldInterval();
     audio.playCombo();
     announce('Ritmo da Oficina ativado! Produção automática e cliques valem 50% a mais por 15 segundos.');
   }
@@ -794,6 +799,7 @@
     if (comboRemaining <= 0) {
       comboActive = false;
       comboRemaining = 0;
+      refreshHoldInterval();
       announce('Ritmo da Oficina terminou. A produção voltou ao normal.');
     }
   }
@@ -1156,6 +1162,19 @@
     activeHoldSource = null;
   }
 
+  function getHoldIntervalMs() {
+    let interval = HOLD_INTERVAL_MS;
+    if (!document.hidden && comboActive) interval -= HOLD_COMBO_REDUCTION_MS;
+    if (!document.hidden && snowstormActive) interval -= HOLD_SNOWSTORM_REDUCTION_MS;
+    return interval;
+  }
+
+  function refreshHoldInterval() {
+    if (!activeHoldSource) return;
+    if (holdInterval !== null) clearInterval(holdInterval);
+    holdInterval = setInterval(wrapGift, getHoldIntervalMs());
+  }
+
   function startHold(source, event) {
     if (activeHoldSource) {
       if (event) event.preventDefault();
@@ -1166,7 +1185,7 @@
     suppressWrapClickUntil = performance.now() + 400;
     if (event) event.preventDefault();
     wrapGift();
-    holdInterval = setInterval(wrapGift, HOLD_INTERVAL_MS);
+    holdInterval = setInterval(wrapGift, getHoldIntervalMs());
     return true;
   }
 
