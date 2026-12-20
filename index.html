@@ -199,6 +199,19 @@
         </ul>
       </div>
 
+      <div class="card workshop-stats-card">
+        <h3 class="card-title">Estatísticas da oficina</h3>
+        <dl class="workshop-stats">
+          <div><dt>Tempo jogado</dt><dd id="stats-play-time">0 segundos</dd></div>
+          <div><dt>Cliques manuais totais</dt><dd id="stats-total-clicks">0</dd></div>
+          <div><dt>Presentes totais na história</dt><dd id="stats-lifetime-gifts">0</dd></div>
+          <div><dt>Maior produção por segundo</dt><dd id="stats-best-rate">0</dd></div>
+          <div><dt>Recorde em uma temporada</dt><dd id="stats-best-season-total">0</dd></div>
+          <div><dt>Nevascas aproveitadas</dt><dd id="stats-snowstorms-seen">0</dd></div>
+          <div><dt>Presentes-surpresa abertos</dt><dd id="stats-chests-opened">0</dd></div>
+        </dl>
+      </div>
+
       <div class="card">
         <h3 class="card-title">Atalhos de teclado</h3>
         <ul class="info-list">
@@ -265,6 +278,7 @@
     <p id="chest-reward-text" class="chest-reward-text" hidden></p>
     <div class="dialog-actions">
       <button type="button" id="chest-open-button" class="ctrl-button primary-button">Toque para abrir o presente</button>
+      <button type="button" id="chest-open-all-button" class="ctrl-button" hidden>Abrir todos</button>
       <button type="button" id="chest-close-button" class="ctrl-button primary-button" hidden>Continuar</button>
     </div>
   </dialog>

@@ -56,7 +56,8 @@
     return {
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, toyOwned: toyOwned, toys: 0, totalToys: 0, milestoneIndex: 0,
       muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
-      totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, achievements: achievements, achievementsSeen: achievementsSeen,
+      totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, playTimeSeconds: 0, bestRate: 0, bestSeasonTotal: 0,
+      snowstormsSeen: 0, sleighsClaimed: 0, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
       pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0,
@@ -322,6 +323,11 @@
       next.totalClicks = safeInt(data.totalClicks, 0);
       next.chestsOpened = safeInt(data.chestsOpened, 0);
       next.lifetimeGifts = safe(data.lifetimeGifts, next.total);
+      next.playTimeSeconds = safe(data.playTimeSeconds, 0);
+      next.bestRate = safe(data.bestRate, 0);
+      next.bestSeasonTotal = Math.max(safe(data.bestSeasonTotal, 0), next.total);
+      next.snowstormsSeen = safeInt(data.snowstormsSeen, 0);
+      next.sleighsClaimed = safeInt(data.sleighsClaimed, 0);
       next.toys = safe(data.toys, 0);
       next.totalToys = Math.max(safe(data.totalToys, 0), next.toys);
       TOY_UPGRADES.forEach(function (upgrade) {
@@ -686,7 +692,7 @@
     const hidden = !snowstormActive;
     if (els.snowstormStatus.hidden !== hidden) els.snowstormStatus.hidden = hidden;
     els.snowstormStatus.classList.toggle('is-active', !hidden);
-    if (!hidden) setText(els.snowstormStatus, 'snowstorm', '❄ Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
+    if (!hidden) setText(els.snowstormStatus, 'snowstorm', 'Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
   }
 
   function scheduleSnowstorm() {
@@ -697,6 +703,7 @@
     if (snowstormActive || document.hidden) return;
     snowstormActive = true;
     snowstormRemaining = SNOWSTORM_DURATION;
+    state.snowstormsSeen += 1;
     audio.playSnowstormStart();
     announce('Nevasca começou! A produção automática e os cliques valem o dobro por 30 segundos.');
   }
@@ -782,6 +789,7 @@
     els.chestRewardText.classList.remove('is-rare');
     els.chestRewardText.textContent = '';
     els.chestOpenButton.hidden = false;
+    els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = true;
     if (typeof els.chestDialog.showModal === 'function') els.chestDialog.showModal();
     else els.chestDialog.setAttribute('open', '');
@@ -807,9 +815,48 @@
     els.chestRewardText.classList.toggle('is-rare', reward.rare);
     els.chestRewardText.hidden = false;
     els.chestOpenButton.hidden = true;
+    els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = false;
     els.chestCloseButton.focus();
     announce(rewardText(reward));
+    renderAll();
+    saveState();
+  }
+
+  function openAllChests() {
+    if (state.pendingChests <= 1) return;
+    const count = Math.min(state.pendingChests, state.chestMilestones.length);
+    if (count <= 1) return;
+    const totals = { gifts: 0, click: 0, auto: 0, stars: 0 };
+    let hasRare = false;
+    for (let index = 0; index < count; index += 1) {
+      const reward = rollChestReward(state.chestMilestones.shift());
+      if (reward.type === 'gifts') totals.gifts += reward.amount;
+      if (reward.type === 'click') totals.click += reward.amount;
+      if (reward.type === 'auto') totals.auto += reward.amount;
+      if (reward.type === 'star') totals.stars += reward.amount;
+      hasRare = hasRare || reward.rare;
+    }
+    state.pendingChests -= count;
+    state.chestsOpened += count;
+    state.gifts += totals.gifts;
+    state.seasonClickBonus += totals.click;
+    state.seasonAutoBonus += totals.auto;
+    state.stars += totals.stars;
+    state.starsEarned += totals.stars;
+    checkAchievements(false);
+    audio.playChestOpen(hasRare);
+    const summary = count + ' presentes-surpresa abertos: +' + formatNumber(totals.gifts) +
+      ' presentes, +' + formatNumber(totals.click * 100) + '% clique, +' + formatNumber(totals.auto * 100) +
+      '% produção automática, +' + formatNumber(totals.stars) + ' Estrelas.';
+    els.chestRewardText.textContent = summary;
+    els.chestRewardText.classList.toggle('is-rare', hasRare);
+    els.chestRewardText.hidden = false;
+    els.chestOpenButton.hidden = true;
+    els.chestOpenAllButton.hidden = true;
+    els.chestCloseButton.hidden = false;
+    els.chestCloseButton.focus();
+    announce(summary);
     renderAll();
     saveState();
   }
@@ -837,6 +884,18 @@
   function renderToyProduction() {
     setText(els.toyProductionLine, 'toys-production', 'Brinquedos: ' + formatNumber(state.toys) +
       ' (' + formatNumber(getToyRate(), false, 1) + ' por segundo)');
+  }
+
+  function renderWorkshopStats() {
+    state.bestRate = Math.max(state.bestRate, getRate());
+    state.bestSeasonTotal = Math.max(state.bestSeasonTotal, state.total);
+    setText(els.statsPlayTime, 'stats-play-time', state.playTimeSeconds > 0 ? formatDuration(state.playTimeSeconds) : '0 segundos');
+    setText(els.statsTotalClicks, 'stats-total-clicks', formatNumber(state.totalClicks));
+    setText(els.statsLifetimeGifts, 'stats-lifetime-gifts', giftsText(state.lifetimeGifts));
+    setText(els.statsBestRate, 'stats-best-rate', formatNumber(state.bestRate, false, 1) + ' por segundo');
+    setText(els.statsBestSeasonTotal, 'stats-best-season-total', formatNumber(state.bestSeasonTotal));
+    setText(els.statsSnowstormsSeen, 'stats-snowstorms-seen', formatNumber(state.snowstormsSeen));
+    setText(els.statsChestsOpened, 'stats-chests-opened', formatNumber(state.chestsOpened));
   }
 
   function renderPrestige() {
@@ -890,6 +949,7 @@
   }
 
   function renderAll() {
+    renderWorkshopStats();
     setText(els.counter, 'counter', formatNumber(state.gifts));
     setText(els.rate, 'rate', formatNumber(getRate(), false, 1));
     setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
@@ -1290,6 +1350,9 @@
       wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
       toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyUpgradeList: byId('toy-upgrade-list'),
+      statsPlayTime: byId('stats-play-time'), statsTotalClicks: byId('stats-total-clicks'), statsLifetimeGifts: byId('stats-lifetime-gifts'),
+      statsBestRate: byId('stats-best-rate'), statsBestSeasonTotal: byId('stats-best-season-total'), statsSnowstormsSeen: byId('stats-snowstorms-seen'),
+      statsChestsOpened: byId('stats-chests-opened'),
       milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
       fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
       muteButton: byId('mute-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
@@ -1322,7 +1385,7 @@
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
       chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
-      chestCloseButton: byId('chest-close-button')
+      chestOpenAllButton: byId('chest-open-all-button'), chestCloseButton: byId('chest-close-button')
     });
   }
 
@@ -1356,6 +1419,7 @@
     els.newYearDialog.addEventListener('close', onNewYearDialogClose);
     els.chestAlertButton.addEventListener('click', openChestDialog);
     els.chestOpenButton.addEventListener('click', revealChestReward);
+    els.chestOpenAllButton.addEventListener('click', openAllChests);
     els.chestCloseButton.addEventListener('click', function () { els.chestDialog.close('continue'); });
     els.chestDialog.addEventListener('close', onChestDialogClose);
     els.offlineClose.addEventListener('click', closeOfflineNotice);
@@ -1445,6 +1509,7 @@
       const now = performance.now();
       const seconds = (now - lastTick) / 1000;
       lastTick = now;
+      if (!document.hidden) state.playTimeSeconds += seconds;
       updateSnowstorm(seconds);
       const dailyClaimed = claimDailyChest();
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {

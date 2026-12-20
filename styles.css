@@ -129,6 +129,11 @@ body {
 .achievement-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .info-list { margin: 0; padding-left: 1.25rem; }
 .info-list li { margin-bottom: .45rem; }
+.workshop-stats { display: grid; gap: .55rem; margin: 0; }
+.workshop-stats > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding-bottom: .45rem; border-bottom: 1px solid var(--border); }
+.workshop-stats > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.workshop-stats dt { color: var(--muted); font-weight: 700; }
+.workshop-stats dd { margin: 0; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 .achievement-card { background: var(--card); border: 2px solid var(--border); border-radius: 1rem; padding: .9rem; }
 .achievement-card.is-achieved { border-color: var(--mint); }
 .achievement-name { margin: 0; font-size: 1.15rem; }
