@@ -86,7 +86,8 @@ body {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
   width: 100%; min-height: 12rem; padding: 1rem; cursor: pointer; font: inherit;
   color: var(--ink); background: var(--gold); border: 4px solid #FFE6A8; border-radius: 1.75rem;
-  box-shadow: 0 6px 0 #B8892E; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 6px 0 #B8892E; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .wrap-button:active { transform: translateY(3px); box-shadow: 0 3px 0 #B8892E; }
 .wrap-button:focus-visible { outline: 4px solid var(--text); outline-offset: 5px; }

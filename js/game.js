@@ -1171,7 +1171,7 @@
   }
 
   function onWrapPointerDown(event) {
-    startHold('pointer');
+    startHold('pointer', event);
   }
 
   function onWrapPointerRelease() {
@@ -1594,6 +1594,7 @@
     els.wrapButton.addEventListener('pointerup', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointercancel', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointerleave', onWrapPointerLeave);
+    els.wrapButton.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     els.wrapButton.addEventListener('click', onWrapClick);
     els.wrapButton.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' || event.key === ' ') startHold(event.key, event);
