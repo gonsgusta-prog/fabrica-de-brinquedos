@@ -8,6 +8,7 @@
   const PRESTIGE = TF.PRESTIGE;
   const PRESTIGE_UPGRADES = TF.PRESTIGE_UPGRADES;
   const ACHIEVEMENTS = TF.ACHIEVEMENTS;
+  const CHALLENGES = TF.CHALLENGES;
   const getUpgradeCost = TF.getUpgradeCost;
   const audio = TF.audio;
 
@@ -26,6 +27,7 @@
   const toyCards = {};
   const starCards = {};
   const achievementCards = {};
+  const missionCards = [];
   const textCache = {};
   let state = createDefaultState();
   let announceQueue = [];
@@ -45,6 +47,7 @@
   let sleighRemaining = 0;
   let sleighNextIn = 0;
   let suppressWrapClickUntil = 0;
+  let selectedChallenge = 'none';
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
@@ -56,6 +59,13 @@
   const SLEIGH_MIN_DELAY = 120;
   const SLEIGH_MAX_DELAY = 240;
   const SLEIGH_DURATION = 20;
+  const MISSION_TEMPLATES = [
+    { id: 'manual-clicks', label: 'Dar {target} cliques manuais', metric: 'totalClicks', targets: [25, 50, 100] },
+    { id: 'upgrades-bought', label: 'Comprar {target} melhorias', metric: 'upgradesBought', targets: [1, 2, 3] },
+    { id: 'surprises-opened', label: 'Abrir {target} presente-surpresa', metric: 'chestsOpened', targets: [1] },
+    { id: 'snowstorms-seen', label: 'Aproveitar {target} Nevasca', metric: 'snowstormsSeen', targets: [1] },
+    { id: 'season-gifts', label: 'Embrulhar {target} presentes na temporada', metric: 'seasonTotal', targets: [100, 500, 1000] }
+  ];
 
   function createDefaultState() {
     const owned = {};
@@ -76,6 +86,7 @@
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
       pendingChests: 0, chestMilestones: [], lastDailyDate: '', seasonClickBonus: 0, seasonAutoBonus: 0,
+      missions: {}, completedMissions: 0, activeChallenge: 'none', completedChallenges: {},
       fireworks: 0, fireworksEarned: 0, newYears: 0, newYearUnlocked: false, newYearAnnounced: false
     };
   }
@@ -158,6 +169,83 @@
     if (textCache[key] !== text) { textCache[key] = text; element.textContent = text; }
   }
 
+  function getChallenge(id) {
+    return CHALLENGES.find(function (challenge) { return challenge.id === id; }) || CHALLENGES[0];
+  }
+
+  function getCompletedChallengeMultiplier() {
+    const completed = CHALLENGES.reduce(function (count, challenge) {
+      return challenge.id !== 'none' && state.completedChallenges[challenge.id] ? count + 1 : count;
+    }, 0);
+    return 1 + completed * 0.2;
+  }
+
+  function getChallengeProductionMultiplier() {
+    return getCompletedChallengeMultiplier() * (getChallenge(state.activeChallenge).bonusMultiplier || 1);
+  }
+
+  function getChallengeCostMultiplier() {
+    return getChallenge(state.activeChallenge).costMultiplier || 1;
+  }
+
+  function getMissionMetric(type, source) {
+    const snapshot = source || state;
+    if (type === 'upgradesBought') {
+      return UPGRADES.reduce(function (sum, upgrade) { return sum + snapshot.owned[upgrade.id]; }, 0) +
+        TOY_UPGRADES.reduce(function (sum, upgrade) { return sum + snapshot.toyOwned[upgrade.id]; }, 0);
+    }
+    if (type === 'seasonTotal') return snapshot.total;
+    return snapshot[type] || 0;
+  }
+
+  function getMissionTemplate(id) {
+    return MISSION_TEMPLATES.find(function (template) { return template.id === id; });
+  }
+
+  function generateMissions(source) {
+    const snapshot = source || state;
+    const pool = MISSION_TEMPLATES.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+    const missions = {};
+    pool.forEach(function (template, index) {
+      const target = template.targets[Math.floor(Math.random() * template.targets.length)];
+      missions[String(index)] = { id: template.id, target: target, startValue: getMissionMetric(template.metric, snapshot) };
+    });
+    return missions;
+  }
+
+  function normalizeMissions(raw, source) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return generateMissions(source);
+    const missions = {};
+    for (let index = 0; index < 3; index += 1) {
+      const saved = raw[String(index)];
+      const template = saved && getMissionTemplate(saved.id);
+      if (!template || !Number.isFinite(saved.target) || saved.target <= 0 || !Number.isFinite(saved.startValue) || saved.startValue < 0) {
+        return generateMissions(source);
+      }
+      missions[String(index)] = {
+        id: template.id,
+        target: Math.floor(saved.target),
+        startValue: saved.startValue
+      };
+    }
+    return missions;
+  }
+
+  function ensureMissions() {
+    if (!state.missions || Object.keys(state.missions).length !== 3) state.missions = generateMissions();
+  }
+
+  function getMissionProgress(mission) {
+    const template = getMissionTemplate(mission.id);
+    return Math.min(mission.target, Math.max(0, getMissionMetric(template.metric) - mission.startValue));
+  }
+
+  function missionsComplete() {
+    return Object.keys(state.missions).length === 3 && Object.keys(state.missions).every(function (key) {
+      return getMissionProgress(state.missions[key]) >= state.missions[key].target;
+    });
+  }
+
   /* ---------- Derived values ---------- */
 
   function getEffects() {
@@ -181,10 +269,12 @@
   }
 
   function getClickPower() {
+    const challenge = getChallenge(state.activeChallenge);
+    if (challenge.clickDisabled) return 1;
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier() * getComboMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier() * getComboMultiplier() * getChallengeProductionMultiplier();
   }
 
   function getRate(includeSnowstorm) {
@@ -193,7 +283,9 @@
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
     const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
+    const challenge = getChallenge(state.activeChallenge);
+    const autoChallengeMultiplier = challenge.autoBonusMultiplier || 1;
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier * getChallengeProductionMultiplier() * autoChallengeMultiplier;
   }
 
   function getToyRate(includeSnowstorm) {
@@ -202,19 +294,21 @@
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
     const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
+    const challenge = getChallenge(state.activeChallenge);
+    const autoChallengeMultiplier = challenge.autoBonusMultiplier || 1;
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier * getChallengeProductionMultiplier() * autoChallengeMultiplier;
   }
 
   function costOf(upgrade, effects) {
-    return getUpgradeCost(upgrade, state.owned[upgrade.id], (effects || getEffects()).costMultiplier);
+    return getUpgradeCost(upgrade, state.owned[upgrade.id], (effects || getEffects()).costMultiplier * getChallengeCostMultiplier());
   }
 
   function toyCostOf(upgrade, effects) {
-    return getUpgradeCost(upgrade, state.toyOwned[upgrade.id], (effects || getEffects()).costMultiplier);
+    return getUpgradeCost(upgrade, state.toyOwned[upgrade.id], (effects || getEffects()).costMultiplier * getChallengeCostMultiplier());
   }
 
   function getPurchasePlan(upgrade, owned, budget, effects) {
-    const costMultiplier = (effects || getEffects()).costMultiplier;
+    const costMultiplier = (effects || getEffects()).costMultiplier * getChallengeCostMultiplier();
     const requested = buyMode === 'max' ? 0 : Number(buyMode);
     let result;
     if (buyMode === 'max') {
@@ -372,6 +466,12 @@
       next.newYearUnlocked = data.newYearUnlocked === true || next.christmases >= 1;
       next.newYearAnnounced = data.newYearAnnounced === true;
       next.prestigeAnnounced = data.prestigeAnnounced === true;
+      next.activeChallenge = CHALLENGES.some(function (challenge) { return challenge.id === data.activeChallenge; }) ? data.activeChallenge : 'none';
+      CHALLENGES.forEach(function (challenge) {
+        if (challenge.id !== 'none') next.completedChallenges[challenge.id] = Boolean(data.completedChallenges && data.completedChallenges[challenge.id]);
+      });
+      next.completedMissions = safeInt(data.completedMissions, 0);
+      next.missions = normalizeMissions(data.missions, next);
       const savedChestMilestones = Array.isArray(data.chestMilestones) ? data.chestMilestones : [];
       next.chestMilestones = savedChestMilestones
         .map(function (value) { return safeInt(value, -1); })
@@ -384,6 +484,7 @@
         next.prestigeUpgrades[upgrade.id] = Math.min(upgrade.maxLevel, safeInt(data.prestigeUpgrades && data.prestigeUpgrades[upgrade.id], 0));
       });
       state = next;
+      selectedChallenge = state.activeChallenge;
     } catch (error) {
       try { localStorage.setItem(UNREADABLE_BACKUP_KEY, raw); } catch (storageError) { /* ignore */ }
       state = createDefaultState();
@@ -601,6 +702,54 @@
     els.achievementBadge.hidden = !unseen;
     els.achievementBadgeSr.hidden = !unseen;
     els.achievementTab.classList.toggle('has-alert', unseen);
+  }
+
+  function buildMissionCards() {
+    els.missionList.textContent = '';
+    missionCards.length = 0;
+    for (let index = 0; index < 3; index += 1) {
+      const item = createElement('li', 'mission-item');
+      const name = createElement('p', 'mission-name');
+      const progress = createElement('p', 'mission-progress');
+      item.append(name, progress);
+      els.missionList.appendChild(item);
+      missionCards.push({ item: item, name: name, progress: progress, key: '' });
+    }
+  }
+
+  function renderMissions() {
+    const missionKeys = Object.keys(state.missions);
+    for (let index = 0; index < 3; index += 1) {
+      const mission = state.missions[String(index)];
+      const card = missionCards[index];
+      if (!mission) {
+        card.item.hidden = true;
+        continue;
+      }
+      const template = getMissionTemplate(mission.id);
+      const progress = getMissionProgress(mission);
+      const complete = progress >= mission.target;
+      const name = template.label.replace('{target}', formatNumber(mission.target));
+      const key = name + '|' + progress + '|' + complete;
+      card.item.hidden = false;
+      if (card.key === key) continue;
+      card.key = key;
+      card.name.textContent = name;
+      card.progress.textContent = complete ? 'Concluída: ' + formatNumber(mission.target) + ' de ' + formatNumber(mission.target) : formatNumber(progress) + ' de ' + formatNumber(mission.target);
+      card.item.classList.toggle('is-complete', complete);
+      card.item.setAttribute('aria-label', name + '. ' + card.progress.textContent);
+    }
+    const complete = missionKeys.length === 3 && missionsComplete();
+    els.missionsClaimButton.disabled = !complete;
+    els.missionsClaimButton.setAttribute('aria-disabled', complete ? 'false' : 'true');
+  }
+
+  function renderChallengeStatus() {
+    const challenge = getChallenge(state.activeChallenge);
+    const hidden = challenge.id === 'none';
+    els.challengeStatus.hidden = hidden;
+    if (!hidden) setText(els.challengeStatus, 'challenge-status', 'Desafio ativo: ' + challenge.name + '. ' + challenge.description);
+    els.challengeSelect.value = selectedChallenge;
   }
 
   function checkAchievements(silent) {
@@ -1067,11 +1216,13 @@
     setText(els.upgradesBalance, 'balance', formatNumber(state.gifts));
     setText(els.clickPower, 'click', '+' + formatPower(getClickPower()) + ' por clique');
     renderProgress();
+    renderMissions();
     renderToyProduction();
     renderChestAlert();
     renderSnowstorm();
     renderCombo();
     renderSleighEvent();
+    renderChallengeStatus();
     updateCards();
     renderPrestige();
     renderAchievements();
@@ -1083,6 +1234,7 @@
     TOY_UPGRADES.forEach(function (upgrade) { toyCards[upgrade.id].key = ''; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { starCards[upgrade.id].key = ''; });
     ACHIEVEMENTS.forEach(function (achievement) { achievementCards[achievement.id].key = ''; });
+    missionCards.forEach(function (card) { card.key = ''; });
   }
 
   /* ---------- Actions ---------- */
@@ -1115,6 +1267,27 @@
   function onWrapClick(event) {
     if (event.detail > 0 && performance.now() < suppressWrapClickUntil) return;
     wrapGift();
+  }
+
+  function claimMissions() {
+    if (!missionsComplete()) return;
+    const reward = Math.max(25, Math.round(Math.max(getRate(), getClickPower()) * 30 + state.total * 0.05));
+    state.stars += 1;
+    state.starsEarned += 1;
+    state.completedMissions += 1;
+    state.missions = generateMissions();
+    addGifts(reward);
+    announce('Cartas ao Papai Noel concluídas! Você ganhou 1 Estrela de Natal e ' + giftsText(reward, true) + '. Um novo trio de missões está disponível.');
+    renderAll();
+    saveState();
+  }
+
+  function selectChallengeForNextSeason() {
+    const id = els.challengeSelect.value;
+    if (!CHALLENGES.some(function (challenge) { return challenge.id === id; })) return;
+    selectedChallenge = id;
+    const challenge = getChallenge(id);
+    announce('Próxima temporada: ' + challenge.name + '. ' + challenge.description);
   }
 
   function buyUpgrade(id) {
@@ -1176,10 +1349,13 @@
   function performPrestige() {
     const gain = TF.getStarsForTotal(state.total);
     if (gain < 1) return;
+    const completedChallenge = state.activeChallenge;
     state.stars += gain;
     state.starsEarned += gain;
     state.christmases += 1;
     state.newYearUnlocked = true;
+    if (completedChallenge !== 'none') state.completedChallenges[completedChallenge] = true;
+    state.activeChallenge = getChallenge(selectedChallenge).id;
     checkAchievements(false);
     startNewSeason();
     audio.playPrestige();
@@ -1187,7 +1363,8 @@
     saveState();
     announce('Noite de Natal celebrada. Você ganhou ' + starsLabel(gain, true) + ' e agora tem ' + formatNumber(state.stars, true) +
       ' para gastar. Bônus de produção: ' + spokenBonus(state.starsEarned) + '. Natais celebrados: ' + formatNumber(state.christmases, true) +
-      '. A oficina recomeçou do zero.' + (state.newYears === 0 && state.christmases === 1 ? ' A Loja de Estrelas foi liberada na aba Estrelas de Natal.' : ''));
+      '. A oficina recomeçou do zero.' + (completedChallenge !== 'none' ? ' Desafio concluído: ' + getChallenge(completedChallenge).name + '.' : '') +
+      (state.newYears === 0 && state.christmases === 1 ? ' A Loja de Estrelas foi liberada na aba Estrelas de Natal.' : ''));
   }
 
   function performNewYear() {
@@ -1210,6 +1387,8 @@
     state.stars = 0;
     state.starsEarned = 0;
     state.christmases = 0;
+    state.activeChallenge = 'none';
+    selectedChallenge = 'none';
     PRESTIGE_UPGRADES.forEach(function (upgrade) { state.prestigeUpgrades[upgrade.id] = 0; });
     resetViewCaches();
     checkProgress(true);
@@ -1403,6 +1582,8 @@
       localStorage.removeItem(UNREADABLE_BACKUP_KEY);
     } catch (error) { /* ignore */ }
     state = createDefaultState();
+    ensureMissions();
+    selectedChallenge = 'none';
     toyUnlockAnnounced = {};
     state.muted = keep.muted;
     state.volume = keep.volume;
@@ -1474,6 +1655,7 @@
     Object.assign(els, {
       counter: byId('gift-counter'), rate: byId('rate-value'), clickPower: byId('click-power'),
       wrapButton: byId('wrap-gift-button'), liveRegion: byId('live-region'),
+      missionList: byId('mission-list'), missionsClaimButton: byId('missions-claim-button'),
       clickList: byId('click-upgrade-list'), autoList: byId('auto-upgrade-list'),
       toyUpgradesSection: byId('toy-upgrades-section'), toyProductionLine: byId('toys-production-line'), toyUpgradeList: byId('toy-upgrade-list'),
       statsPlayTime: byId('stats-play-time'), statsTotalClicks: byId('stats-total-clicks'), statsLifetimeGifts: byId('stats-lifetime-gifts'),
@@ -1506,8 +1688,9 @@
       newYearNextText: byId('new-year-next-text'), newYearFill: byId('new-year-fill'), newYearButton: byId('new-year-button'),
       newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
+      challengeSelect: byId('challenge-select'),
       offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
-      snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
+      snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), challengeStatus: byId('challenge-status'), sleighEventButton: byId('sleigh-event-button'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
       chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
@@ -1518,6 +1701,7 @@
   function bindEvents() {
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
     els.wrapButton.addEventListener('click', onWrapClick);
+    els.missionsClaimButton.addEventListener('click', claimMissions);
     els.sleighEventButton.addEventListener('click', claimSleighEvent);
     els.tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { selectTab(tab.dataset.tab, false); });
@@ -1545,6 +1729,7 @@
     els.newYearCancel.addEventListener('click', function () { els.newYearDialog.close('cancel'); });
     els.newYearConfirm.addEventListener('click', confirmNewYear);
     els.newYearDialog.addEventListener('close', onNewYearDialogClose);
+    els.challengeSelect.addEventListener('change', selectChallengeForNextSeason);
     els.chestAlertButton.addEventListener('click', openChestDialog);
     els.chestOpenButton.addEventListener('click', revealChestReward);
     els.chestOpenAllButton.addEventListener('click', openAllChests);
@@ -1609,6 +1794,7 @@
     cacheElements();
     observeTabBar();
     loadState();
+    ensureMissions();
     scheduleSnowstorm();
     scheduleSleigh();
     audio.setMuted(state.muted);
@@ -1617,6 +1803,7 @@
     buildToyUpgradeCards();
     buildStarCards();
     buildAchievementCards();
+    buildMissionCards();
     checkProgress(true);
     checkNewYearAvailability(true);
     checkAchievements(true);
