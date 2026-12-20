@@ -1559,6 +1559,9 @@
   function bindEvents() {
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
     els.wrapButton.addEventListener('click', onWrapClick);
+    els.wrapButton.addEventListener('keydown', function (event) {
+      if ((event.key === 'Enter' || event.key === ' ') && event.repeat) event.preventDefault();
+    });
     els.sleighEventButton.addEventListener('click', claimSleighEvent);
     els.tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { selectTab(tab.dataset.tab, false); });
