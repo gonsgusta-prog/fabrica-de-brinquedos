@@ -112,6 +112,30 @@
     });
   }
 
+  function playCombo() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.07, 0.28, { type: 'triangle', volume: 0.065, attack: 0.018 });
+    });
+  }
+
+  function playSleighAlert() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [783.99, 987.77, 1174.66].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.12, 0.3, { type: 'sine', volume: 0.075, attack: 0.02 });
+    });
+  }
+
+  function playSleighClaim() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [659.25, 783.99, 1046.5, 1318.5].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.08, 0.38, { type: 'triangle', volume: 0.075, attack: 0.025 });
+    });
+  }
+
   function playSnowstormStart() {
     if (!ensureContext()) return;
     const start = audioContext.currentTime;
@@ -173,8 +197,11 @@
     playPrestige: playPrestige,
     playTab: playTab,
     playUnlock: playUnlock,
+    playCombo: playCombo,
     playSnowstormStart: playSnowstormStart,
     playSnowstormEnd: playSnowstormEnd,
-    playChestOpen: playChestOpen
+    playChestOpen: playChestOpen,
+    playSleighAlert: playSleighAlert,
+    playSleighClaim: playSleighClaim
   };
 })();

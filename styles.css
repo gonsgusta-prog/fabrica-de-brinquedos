@@ -73,6 +73,14 @@ body {
 .rate-line { font-size: 1.1rem; font-weight: 700; }
 #rate-value { color: var(--gold); }
 .snowstorm-status { margin: 0; padding: .55rem .7rem; color: var(--mint); background: #14302A; border: 2px solid var(--mint); border-radius: .6rem; font-weight: 800; text-align: center; box-shadow: 0 0 .8rem rgba(110, 231, 183, .28); }
+.combo-status { margin: 0; padding: .55rem .7rem; color: var(--gold); background: #332B16; border: 2px solid var(--gold); border-radius: .6rem; font-weight: 800; text-align: center; }
+.sleigh-event-button {
+  width: 100%; min-height: 4.5rem; padding: .75rem 1rem; cursor: pointer; font: inherit; font-size: 1.15rem; font-weight: 800;
+  color: var(--ink); background: var(--mint); border: 3px solid #B8F5DC; border-radius: 1rem; box-shadow: 0 4px 0 #3C9D7A; touch-action: manipulation;
+}
+.sleigh-event-button:hover { background: #8EF0C6; }
+.sleigh-event-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #3C9D7A; }
+.sleigh-event-button:focus-visible { outline: 4px solid var(--text); outline-offset: 4px; }
 
 .wrap-button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;

@@ -37,10 +37,25 @@
   let snowstormNextIn = 0;
   let toyUnlockAnnounced = {};
   let buyMode = '1';
+  let comboClicks = 0;
+  let comboWindowTimer = null;
+  let comboActive = false;
+  let comboRemaining = 0;
+  let sleighActive = false;
+  let sleighRemaining = 0;
+  let sleighNextIn = 0;
+  let suppressWrapClickUntil = 0;
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
   const SNOWSTORM_DURATION = 30;
+  const COMBO_CLICK_TARGET = 25;
+  const COMBO_WINDOW_SECONDS = 3;
+  const COMBO_DURATION = 15;
+  const COMBO_MULTIPLIER = 1.5;
+  const SLEIGH_MIN_DELAY = 120;
+  const SLEIGH_MAX_DELAY = 240;
+  const SLEIGH_DURATION = 20;
 
   function createDefaultState() {
     const owned = {};
@@ -161,11 +176,15 @@
     return snowstormActive && !document.hidden ? 2 : 1;
   }
 
+  function getComboMultiplier() {
+    return comboActive && !document.hidden ? COMBO_MULTIPLIER : 1;
+  }
+
   function getClickPower() {
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier() * getComboMultiplier();
   }
 
   function getRate(includeSnowstorm) {
@@ -173,7 +192,8 @@
       return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
+    const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
   }
 
   function getToyRate(includeSnowstorm) {
@@ -181,7 +201,8 @@
       return sum + upgrade.power * state.toyOwned[upgrade.id];
     }, 0);
     const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier;
+    const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
   }
 
   function costOf(upgrade, effects) {
@@ -725,6 +746,97 @@
     }
   }
 
+  function renderCombo() {
+    const hidden = !comboActive;
+    if (els.comboStatus.hidden !== hidden) els.comboStatus.hidden = hidden;
+    if (!hidden) setText(els.comboStatus, 'combo', 'Ritmo da Oficina ativo: produção e cliques em 150%, faltam ' + Math.max(0, Math.ceil(comboRemaining)) + ' segundos');
+  }
+
+  function clearComboWindow() {
+    comboClicks = 0;
+    if (comboWindowTimer) {
+      clearTimeout(comboWindowTimer);
+      comboWindowTimer = null;
+    }
+  }
+
+  function startCombo() {
+    clearComboWindow();
+    comboActive = true;
+    comboRemaining = COMBO_DURATION;
+    audio.playCombo();
+    announce('Ritmo da Oficina ativado! Produção automática e cliques valem 50% a mais por 15 segundos.');
+  }
+
+  function registerComboClick() {
+    if (comboActive) return;
+    comboClicks += 1;
+    if (comboWindowTimer) clearTimeout(comboWindowTimer);
+    comboWindowTimer = setTimeout(function () {
+      comboClicks = 0;
+      comboWindowTimer = null;
+    }, COMBO_WINDOW_SECONDS * 1000);
+    if (comboClicks >= COMBO_CLICK_TARGET) startCombo();
+  }
+
+  function updateCombo(seconds) {
+    if (!comboActive) return;
+    comboRemaining -= seconds;
+    if (comboRemaining <= 0) {
+      comboActive = false;
+      comboRemaining = 0;
+      announce('Ritmo da Oficina terminou. A produção voltou ao normal.');
+    }
+  }
+
+  function renderSleighEvent() {
+    const hidden = !sleighActive;
+    if (els.sleighEventButton.hidden !== hidden) els.sleighEventButton.hidden = hidden;
+  }
+
+  function scheduleSleigh() {
+    sleighNextIn = SLEIGH_MIN_DELAY + Math.random() * (SLEIGH_MAX_DELAY - SLEIGH_MIN_DELAY);
+  }
+
+  function startSleighEvent() {
+    if (sleighActive || document.hidden) return;
+    sleighActive = true;
+    sleighRemaining = SLEIGH_DURATION;
+    audio.playSleighAlert();
+    announce('Trenó de Passagem disponível! Toque no botão para resgatar a recompensa.');
+  }
+
+  function updateSleighEvent(seconds) {
+    if (document.hidden) return;
+    if (sleighActive) {
+      sleighRemaining -= seconds;
+      if (sleighRemaining <= 0) {
+        sleighActive = false;
+        sleighRemaining = 0;
+        scheduleSleigh();
+      }
+      return;
+    }
+    sleighNextIn -= seconds;
+    if (sleighNextIn <= 0) startSleighEvent();
+  }
+
+  function claimSleighEvent() {
+    if (!sleighActive) return;
+    const automaticReward = getRate() * 90;
+    const clickReward = getClickPower() * 25;
+    const reward = Math.max(automaticReward, clickReward);
+    sleighActive = false;
+    sleighRemaining = 0;
+    state.sleighsClaimed += 1;
+    scheduleSleigh();
+    addGifts(reward);
+    audio.playSleighClaim();
+    announce('Trenó de Passagem resgatado! Você ganhou ' + giftsText(reward, true) + '.');
+    renderAll();
+    saveState();
+  }
+
   function getLocalDateKey() {
     const now = new Date();
     const pad = function (value) { return String(value).padStart(2, '0'); };
@@ -958,6 +1070,8 @@
     renderToyProduction();
     renderChestAlert();
     renderSnowstorm();
+    renderCombo();
+    renderSleighEvent();
     updateCards();
     renderPrestige();
     renderAchievements();
@@ -983,12 +1097,24 @@
 
   function wrapGift() {
     state.totalClicks += 1;
+    registerComboClick();
     addGifts(getClickPower());
     audio.playWrap();
     els.wrapButton.classList.remove('is-wrapping');
     void els.wrapButton.offsetWidth;
     els.wrapButton.classList.add('is-wrapping');
     renderAll();
+  }
+
+  function onWrapPointerDown(event) {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    suppressWrapClickUntil = performance.now() + 400;
+    wrapGift();
+  }
+
+  function onWrapClick(event) {
+    if (event.detail > 0 && performance.now() < suppressWrapClickUntil) return;
+    wrapGift();
   }
 
   function buyUpgrade(id) {
@@ -1381,7 +1507,7 @@
       newYearDialog: byId('new-year-dialog'), newYearDialogGain: byId('new-year-dialog-gain'),
       newYearCancel: byId('new-year-cancel-button'), newYearConfirm: byId('new-year-confirm-button'),
       offlineBanner: byId('offline-banner'), offlineText: byId('offline-text'), offlineClose: byId('offline-close-button'),
-      snowstormStatus: byId('snowstorm-status'),
+      snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
       chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
@@ -1390,7 +1516,9 @@
   }
 
   function bindEvents() {
-    els.wrapButton.addEventListener('click', wrapGift);
+    els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
+    els.wrapButton.addEventListener('click', onWrapClick);
+    els.sleighEventButton.addEventListener('click', claimSleighEvent);
     els.tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { selectTab(tab.dataset.tab, false); });
       tab.addEventListener('keydown', onTabKeydown);
@@ -1456,6 +1584,12 @@
       }
       const now = performance.now();
       const awaySeconds = (now - lastTick) / 1000;
+      updateCombo(awaySeconds);
+      if (sleighActive) {
+        sleighActive = false;
+        sleighRemaining = 0;
+        scheduleSleigh();
+      }
       const dailyClaimed = claimDailyChest();
       if (awaySeconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         lastTick = now;
@@ -1476,6 +1610,7 @@
     observeTabBar();
     loadState();
     scheduleSnowstorm();
+    scheduleSleigh();
     audio.setMuted(state.muted);
     audio.setVolume(state.volume / 100);
     buildUpgradeCards();
@@ -1511,6 +1646,8 @@
       lastTick = now;
       if (!document.hidden) state.playTimeSeconds += seconds;
       updateSnowstorm(seconds);
+      updateCombo(seconds);
+      updateSleighEvent(seconds);
       const dailyClaimed = claimDailyChest();
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
         const welcomeMessage = creditOfflineProduction(seconds);
