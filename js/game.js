@@ -1654,6 +1654,8 @@
 
   function bindEvents() {
     document.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+    window.addEventListener('pointerup', onWrapPointerRelease);
+    window.addEventListener('pointercancel', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointerdown', onWrapPointerDown);
     els.wrapButton.addEventListener('pointerup', onWrapPointerRelease);
     els.wrapButton.addEventListener('pointercancel', onWrapPointerRelease);
