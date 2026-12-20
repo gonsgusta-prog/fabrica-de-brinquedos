@@ -1572,7 +1572,7 @@
       if (event.key === 's' || event.key === 'S') {
         event.preventDefault();
         announceStatus();
-      } else if ((event.key === ' ' || event.key === 'Enter') && event.target === document.body && activeTab === 'game') {
+      } else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat && event.target === document.body && activeTab === 'game') {
         event.preventDefault();
         wrapGift();
       }
