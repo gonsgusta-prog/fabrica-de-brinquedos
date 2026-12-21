@@ -6,14 +6,11 @@
 }
 *, *::before, *::after {
   box-sizing: border-box;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 [hidden] { display: none !important; }
 html { font-size: 100%; overscroll-behavior-y: none; }
 body {
-  margin: 0; min-height: 100vh; overflow-x: hidden; overscroll-behavior-y: none; color: var(--text);
+  margin: 0; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overscroll-behavior-y: none; color: var(--text);
   padding-bottom: var(--tab-bar-height);
   background: radial-gradient(circle at 50% -10%, #1C2B4D 0, transparent 55%), var(--bg);
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; line-height: 1.5; overflow-wrap: anywhere;
@@ -43,7 +40,7 @@ body {
   border-top-color: var(--mint);
 }
 .sub-tab-bar {
-  position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1px;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1px;
   background: var(--control-border); border-bottom: 2px solid var(--control-border);
 }
 .sub-tab-button {
@@ -55,7 +52,7 @@ body {
 .sub-tab-button:focus-visible { outline: 3px solid var(--text); outline-offset: -3px; }
 .sub-tab-button.has-alert[aria-selected="false"] { color: var(--mint); background: #14302A; border-bottom-color: var(--mint); }
 .upgrades-sticky-header {
-  position: sticky; top: 0; z-index: 4; display: grid; gap: .5rem; padding-bottom: .5rem;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 4; display: grid; gap: .5rem; padding-bottom: .5rem;
   background: var(--bg);
 }
 .upgrades-sticky-header .balance-line { position: static; }
@@ -111,7 +108,7 @@ body {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
   width: 100%; min-height: 12rem; padding: 1rem; cursor: pointer; font: inherit;
   color: var(--ink); background: var(--gold); border: 4px solid #FFE6A8; border-radius: 1.75rem;
-  box-shadow: 0 6px 0 #B8892E; touch-action: none; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 6px 0 #B8892E; touch-action: manipulation; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .wrap-button:active { transform: translateY(3px); box-shadow: 0 3px 0 #B8892E; }
@@ -143,15 +140,11 @@ body {
   font: inherit; color: var(--muted); background: none; border: 0; text-decoration: underline;
 }
 .subtle-button:hover { color: var(--text); }
-.how-to summary { list-style: none; justify-content: center; }
-.how-to summary::-webkit-details-marker { display: none; }
-.how-to ul { margin: .25rem 0 0; padding-left: 1.25rem; }
-.how-to li { margin-bottom: .4rem; }
 
 .section-title { margin: 0; font-size: 1.3rem; color: var(--gold); }
 /* Saldo fixo no topo da aba Melhorias: compacto, fundo sólido, abaixo da barra de abas (5) e dos diálogos. */
 .balance-line {
-  position: sticky; top: 0; z-index: 4;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 4;
   margin: 0; padding: .35rem .25rem; font-size: 1.1rem; line-height: 1.3; font-weight: 700;
   background: var(--bg); border-bottom: 2px solid var(--border);
 }
@@ -218,11 +211,10 @@ body {
 .star-card.is-maxed .upgrade-level { color: var(--mint); }
 
 /* ---------- Welcome-back banner and dialog ---------- */
-.offline-banner { margin-bottom: 1rem; padding: 1rem; background: var(--card); border: 3px solid var(--gold); border-radius: 1rem; }
 .offline-text { margin: 0 0 .75rem; }
 dialog:not([open]) { display: none; }
 .dialog {
-  width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem;
+  width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.25rem;
   color: var(--text); background: var(--card); border: 3px solid var(--gold); border-radius: 1.25rem;
 }
 .dialog::backdrop { background: rgba(6, 10, 20, .85); }
@@ -240,4 +232,20 @@ dialog:not([open]) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Texto grande (padrão de 150% ou mais): o cabeçalho da aba Melhorias rola junto, para sobrar área de leitura. */
+html.large-text .upgrades-sticky-header { position: static; }
+html.large-text .sub-tab-bar { position: static; }
+
+/* Modo de alto contraste do sistema (por exemplo, Windows): estados que dependiam só de cor ganham contorno e realce. */
+@media (forced-colors: active) {
+  .tab-button[aria-selected="true"], .sub-tab-button[aria-selected="true"] { border-color: Highlight; outline: 3px solid Highlight; outline-offset: -3px; }
+  .tab-button.has-alert[aria-selected="false"], .sub-tab-button.has-alert[aria-selected="false"] { border-color: Highlight; }
+  .buy-mode-button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; font-weight: 800; }
+  .bar { border-color: CanvasText; }
+  .bar-fill { background: Highlight; forced-color-adjust: none; }
+  .is-affordable, .is-affordable .upgrade-buy { border-color: Highlight; }
+  .achievement-card.is-achieved { border-color: Highlight; }
+  .tab-badge { background: Highlight; forced-color-adjust: none; }
 }

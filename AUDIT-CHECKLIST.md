@@ -26,3 +26,15 @@ Use um save de teste separado ou faça backup do save antes de iniciar.
 
 - [ ] Navegar com TalkBack/leitor de tela: confirmar foco no cartão/diálogo correto, `aria-describedby` funcional, anúncios únicos e retorno de foco após cancelamento.
 - [ ] Observar a interface durante vários ticks: confirmar que textos de brinquedos, status da Véspera, alerta de baú e anúncios não são reescritos desnecessariamente a cada 100 ms.
+
+## Correções da revisão geral
+
+- [ ] Clicar em cada sub-aba (Cliques, Produção, Brinquedos, Noite de Natal, Véspera) mantém o painel visível; Home, End e setas na barra de abas principal funcionam.
+- [ ] Prestígio com presentes-surpresa pendentes: o diálogo avisa, os baús são abertos automaticamente e as Estrelas encontradas somam ao total.
+- [ ] Diálogo da Véspera compara o multiplicador atual (Estrelas e Fogos) com o multiplicador depois da Véspera.
+- [ ] Recompensa diária: fechar o diálogo com Esc não o reabre; o botão na aba Jogo reabre; uma recompensa não reivindicada é coletada automaticamente no dia seguinte.
+- [ ] Abas Jogo e Estrelas de Natal mostram indicador visual e texto para leitor de tela; teclas T (trenó) e B (presente-surpresa) funcionam.
+- [ ] Botões de compra: texto visível e nome acessível começam iguais; "1 unidade" no singular.
+- [ ] Texto selecionável e menu de contexto disponíveis fora do botão de embrulhar; zoom de pinça funciona no botão.
+- [ ] Modo de alto contraste do sistema: aba selecionada, barras de progresso e botão de quantidade continuam distinguíveis.
+- [ ] Voltar à página depois de suspender o aparelho credita a ausência corretamente.

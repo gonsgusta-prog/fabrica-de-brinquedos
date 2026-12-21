@@ -11,22 +11,35 @@
   <meta property="og:url" content="https://fabrica-de-brinquedos-taupe.vercel.app/">
   <meta property="og:title" content="Fábrica de Brinquedos">
   <meta property="og:description" content="Embrulhe presentes, compre melhorias e construa a sua própria Fábrica de Brinquedos natalina.">
-  <meta property="og:image" content="https://fabrica-de-brinquedos-taupe.vercel.app/assets/og-cover.png">
+  <meta property="og:image" content="https://fabrica-de-brinquedos-taupe.vercel.app/assets/og-cover.jpg">
   <meta property="og:image:alt" content="Oficina natalina da Fábrica de Brinquedos, com um presente dourado em destaque.">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="2816">
-  <meta property="og:image:height" content="1584">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
   <meta property="og:site_name" content="Fábrica de Brinquedos">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Fábrica de Brinquedos">
   <meta name="twitter:description" content="Embrulhe presentes, compre melhorias e construa a sua própria Fábrica de Brinquedos natalina.">
-  <meta name="twitter:image" content="https://fabrica-de-brinquedos-taupe.vercel.app/assets/og-cover.png">
+  <meta name="twitter:image" content="https://fabrica-de-brinquedos-taupe.vercel.app/assets/og-cover.jpg">
   <meta name="twitter:image:alt" content="Oficina natalina da Fábrica de Brinquedos, com um presente dourado em destaque.">
   <title>Fábrica de Brinquedos — Jogo incremental natalino</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <noscript><p style="padding:1rem;color:#F8FAFC;background:#0E1525;font:1.2rem sans-serif">A Fábrica de Brinquedos precisa de JavaScript ativado para funcionar.</p></noscript>
   <h1 class="visually-hidden">Fábrica de Brinquedos</h1>
+
+  <nav aria-label="Seções do jogo">
+    <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
+      <button type="button" role="tab" id="tab-game" class="tab-button" data-tab="game" aria-controls="panel-game" aria-selected="true">Jogo<span id="game-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="game-badge-sr" class="visually-hidden" hidden>, novidade disponível</span></button>
+      <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="upgrade-badge-sr" class="visually-hidden" hidden>, melhoria disponível</span></button>
+      <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="stars-badge-sr" class="visually-hidden" hidden>, novidade disponível</span></button>
+      <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
+      <button type="button" role="tab" id="tab-achievements" class="tab-button" data-tab="achievements" aria-controls="panel-achievements" aria-selected="false" tabindex="-1">Conquistas<span id="achievement-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="achievement-badge-sr" class="visually-hidden" hidden>, conquista disponível</span></button>
+      <button type="button" role="tab" id="tab-info" class="tab-button" data-tab="info" aria-controls="panel-info" aria-selected="false" tabindex="-1">Informações</button>
+    </div>
+  </nav>
 
   <main class="main">
     <dialog id="offline-dialog" class="dialog offline-dialog" aria-labelledby="offline-title" aria-describedby="offline-text">
@@ -51,6 +64,7 @@
         <p>Embrulhe presentes usando o botão grande ou as teclas Espaço e Enter.</p>
         <p>Compre melhorias para automatizar a produção e alcance marcos para ganhar presentes-surpresa.</p>
         <p>O jogo salva automaticamente neste aparelho.</p>
+        <p>Dica: segure o botão de embrulhar, ou segure Espaço ou Enter, para embrulhar sem parar.</p>
       </div>
       <div class="card">
         <h3 class="card-title">Tamanho do texto</h3>
@@ -101,6 +115,8 @@
       <button type="button" id="chest-alert-button" class="chest-alert-button" hidden>
         Presente-surpresa disponível! Toque para abrir
       </button>
+
+      <button type="button" id="daily-alert-button" class="chest-alert-button" hidden>Recompensa diária disponível! Toque para ver</button>
 
       <div class="subtle-area">
         <button type="button" id="status-button" class="subtle-button">Anunciar status</button>
@@ -234,7 +250,7 @@
 
     <section id="panel-achievements" class="panel" role="tabpanel" aria-labelledby="tab-achievements" hidden>
       <h2 class="section-title" tabindex="-1" data-tab-focus>Conquistas</h2>
-      <p id="achievements-count" class="balance-line">0 de 20 conquistas</p>
+      <p id="achievements-count" class="balance-line">0 de 25 conquistas</p>
       <ul id="achievement-list" class="achievement-list"></ul>
     </section>
 
@@ -245,6 +261,7 @@
         <h3 class="card-title">Como jogar (guia completo)</h3>
         <ul class="info-list">
           <li><strong>Embrulhar presentes:</strong> toque no botão grande ou pressione Espaço/Enter na aba Jogo.</li>
+          <li><strong>Embrulhar sem parar:</strong> segure o botão grande, ou segure Espaço ou Enter, para embrulhar repetidamente.</li>
           <li><strong>Melhorias e Brinquedos prontos:</strong> compre melhorias de clique, produção automática e, após o primeiro Natal, upgrades de Brinquedos prontos.</li>
           <li><strong>Presentes-surpresa e presente diário:</strong> alcançando marcos e uma vez por dia chegam presentes-surpresa com pacotes de presentes, bônus de temporada ou uma Estrela rara.</li>
           <li><strong>Nevasca:</strong> evento aleatório que dobra cliques e produção automática por 30 segundos.</li>
@@ -272,6 +289,8 @@
         <ul class="info-list">
           <li>Espaço ou Enter: embrulhar presente na aba Jogo.</li>
           <li>S: anunciar o status.</li>
+          <li>T: resgatar o Trenó de Passagem quando ele aparecer.</li>
+          <li>B: abrir o presente-surpresa pendente.</li>
           <li>Setas esquerda/direita, Home e End: navegar entre as abas.</li>
         </ul>
       </div>
@@ -290,15 +309,6 @@
     </section>
   </main>
 
-  <div class="tab-bar" role="tablist" aria-label="Seções do jogo">
-    <button type="button" role="tab" id="tab-game" class="tab-button" data-tab="game" aria-controls="panel-game" aria-selected="true">Jogo</button>
-    <button type="button" role="tab" id="tab-upgrades" class="tab-button" data-tab="upgrades" aria-controls="panel-upgrades" aria-selected="false" tabindex="-1">Melhorias<span id="upgrade-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="upgrade-badge-sr" class="visually-hidden" hidden>, melhoria disponível</span></button>
-    <button type="button" role="tab" id="tab-stars" class="tab-button" data-tab="stars" aria-controls="panel-stars" aria-selected="false" tabindex="-1">Estrelas de Natal<span id="stars-badge" class="tab-badge" aria-hidden="true" hidden></span></button>
-    <button type="button" role="tab" id="tab-settings" class="tab-button" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
-    <button type="button" role="tab" id="tab-achievements" class="tab-button" data-tab="achievements" aria-controls="panel-achievements" aria-selected="false" tabindex="-1">Conquistas<span id="achievement-badge" class="tab-badge" aria-hidden="true" hidden></span><span id="achievement-badge-sr" class="visually-hidden" hidden>, conquista disponível</span></button>
-    <button type="button" role="tab" id="tab-info" class="tab-button" data-tab="info" aria-controls="panel-info" aria-selected="false" tabindex="-1">Informações</button>
-  </div>
-
   <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
   <dialog id="prestige-dialog" class="dialog" aria-labelledby="prestige-dialog-title" aria-describedby="prestige-dialog-desc">
@@ -306,6 +316,7 @@
     <div id="prestige-dialog-desc" class="dialog-desc">
       <p id="prestige-dialog-gain"></p>
       <p>Você perde: seus presentes, as melhorias da oficina e o progresso desta temporada.</p>
+      <p id="prestige-dialog-chests" hidden></p>
       <p>Você mantém: suas Estrelas de Natal, as melhorias da Loja de Estrelas e os Natais celebrados.</p>
     </div>
     <div class="dialog-actions">

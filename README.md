@@ -1,7 +1,7 @@
 # Fábrica de Brinquedos
 
 <p align="center">
-  <img src="assets/og-cover.png" alt="Ilustração da oficina natalina do jogo Fábrica de Brinquedos" width="900">
+  <img src="assets/og-cover.jpg" alt="Ilustração da oficina natalina do jogo Fábrica de Brinquedos" width="900">
 </p>
 
 <p align="center">
@@ -87,7 +87,10 @@ A acessibilidade faz parte da experiência principal, não é um recurso separad
 | Ação | Como usar |
 | --- | --- |
 | Embrulhar presente | Clique, toque ou pressione Espaço/Enter na aba Jogo |
+| Embrulhar sem parar | Segure o botão, ou segure Espaço/Enter |
 | Anunciar status | Botão **Anunciar status** ou tecla `S` |
+| Resgatar o Trenó de Passagem | Botão na aba Jogo ou tecla `T` |
+| Abrir presente-surpresa | Botão na aba Jogo ou tecla `B` |
 | Trocar de aba | Clique, toque ou use setas esquerda/direita, Home e End |
 | Ajustar texto | Aba Configurações, controles de tamanho do texto |
 | Ajustar áudio | Aba Configurações, controles de volume e mudo |
@@ -116,7 +119,8 @@ Depois, acesse <http://localhost:8000>.
 ```text
 .
 ├── assets/
-│   └── og-cover.png        # Capa usada na pré-visualização social
+│   ├── favicon.svg         # Ícone da aba do navegador
+│   └── og-cover.jpg        # Capa usada na pré-visualização social
 ├── index.html              # Estrutura da interface e diálogos
 ├── styles.css              # Tema, layout, contraste e responsividade
 ├── js/
