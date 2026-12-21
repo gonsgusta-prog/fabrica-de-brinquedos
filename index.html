@@ -25,6 +25,7 @@
   <title>Fábrica de Brinquedos — Jogo incremental natalino</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="js/theme.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#F8FAFC;background:#0E1525;font:1.2rem sans-serif">A Fábrica de Brinquedos precisa de JavaScript ativado para funcionar.</p></noscript>
@@ -46,6 +47,7 @@
       <h2 id="offline-title" class="dialog-title" tabindex="-1">Produção durante sua ausência</h2>
       <p id="offline-text" class="offline-text"></p>
       <div class="dialog-actions">
+        <button type="button" id="offline-ad-button" class="ctrl-button" hidden>Assistir a um anúncio e dobrar a produção</button>
         <button type="button" id="offline-collect-button" class="ctrl-button primary-button">Coletar produção</button>
       </div>
     </dialog>
@@ -54,6 +56,7 @@
       <h2 id="daily-reward-title" class="dialog-title" tabindex="-1">Recompensa diária disponível</h2>
       <p id="daily-reward-text" class="offline-text"></p>
       <div class="dialog-actions">
+        <button type="button" id="daily-ad-button" class="ctrl-button" hidden>Assistir a um anúncio e dobrar a recompensa diária</button>
         <button type="button" id="daily-reward-claim-button" class="ctrl-button primary-button">Reivindicar</button>
       </div>
     </dialog>
@@ -89,14 +92,16 @@
       </div>
 
       <button type="button" id="sleigh-event-button" class="sleigh-event-button" hidden>Trenó de Passagem! Toque para resgatar</button>
+      <button type="button" id="sleigh-ad-button" class="ctrl-button" hidden>Assistir a um anúncio e ganhar o prêmio do Trenó de novo</button>
+      <button type="button" id="boost-ad-button" class="ctrl-button" hidden>Assistir a um anúncio e ganhar impulso de 5 vezes por 60 segundos</button>
 
       <button type="button" id="wrap-gift-button" class="wrap-button">
         <svg class="gift-art" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true" focusable="false">
-          <rect x="14" y="44" width="68" height="40" rx="6" fill="#1A2438"/>
-          <rect x="10" y="32" width="76" height="16" rx="5" fill="#2B3A5C"/>
-          <rect x="42" y="32" width="12" height="52" fill="#F8FAFC"/>
-          <path d="M48 32 C30 32 22 14 33 11 C43 9 48 22 48 32 Z" fill="#F8FAFC" stroke="#1A2438" stroke-width="2"/>
-          <path d="M48 32 C66 32 74 14 63 11 C53 9 48 22 48 32 Z" fill="#F8FAFC" stroke="#1A2438" stroke-width="2"/>
+          <rect class="gift-box" x="14" y="44" width="68" height="40" rx="6"/>
+          <rect class="gift-lid" x="10" y="32" width="76" height="16" rx="5"/>
+          <rect class="gift-ribbon" x="42" y="32" width="12" height="52"/>
+          <path class="gift-bow" d="M48 32 C30 32 22 14 33 11 C43 9 48 22 48 32 Z" stroke-width="2"/>
+          <path class="gift-bow" d="M48 32 C66 32 74 14 63 11 C53 9 48 22 48 32 Z" stroke-width="2"/>
         </svg>
         <span class="wrap-label">Embrulhar Presente</span>
         <span id="click-power" class="wrap-sub">+1 por clique</span>
@@ -104,6 +109,7 @@
 
       <p id="snowstorm-status" class="snowstorm-status" hidden></p>
       <p id="combo-status" class="combo-status" hidden></p>
+      <p id="boost-status" class="snowstorm-status" hidden></p>
 
       <div class="card progress-card">
         <div class="progress-item">
@@ -198,10 +204,10 @@
         </div>
         <div id="new-year-card" class="card prestige-card" hidden>
           <h3 class="card-title">Véspera de Ano Novo</h3>
-          <p>Troque os brinquedos prontos desta temporada por Fogos de Artifício permanentes e recomece toda a jornada natalina.</p>
+          <p>Troque os brinquedos prontos desta temporada por Fogos de Artifício permanentes e recomece a jornada natalina, conservando parte das Estrelas e da Loja de Estrelas.</p>
           <ul class="prestige-list">
-            <li>Você perde: presentes, melhorias da oficina, marcos, baús, brinquedos prontos, melhorias da Loja de Estrelas e Estrelas de Natal.</li>
-            <li>Você mantém: Fogos de Artifício, conquistas, contadores vitalícios, configurações e o presente diário.</li>
+            <li>Você perde: presentes, melhorias da oficina, marcos, baús, brinquedos prontos e parte das Estrelas e dos níveis da Loja de Estrelas (30%, ou menos com a Memória do Natal).</li>
+            <li>Você mantém: 70% das Estrelas e dos níveis da Loja de Estrelas (até 90%), Loja de Fogos, Fogos de Artifício, conquistas, contadores vitalícios, configurações e o presente diário.</li>
           </ul>
           <div id="new-year-status" class="prestige-status">
             <p id="new-year-goal-text"></p>
@@ -210,6 +216,11 @@
             <div class="bar" aria-hidden="true"><div id="new-year-fill" class="bar-fill bar-fill-gold"></div></div>
           </div>
           <button type="button" id="new-year-button" class="prestige-button" aria-disabled="true" aria-describedby="new-year-status">Celebrar Véspera de Ano Novo</button>
+        </div>
+        <div id="firework-shop" hidden>
+          <h2 class="section-title">Loja de Fogos</h2>
+          <p>Melhorias permanentes, compradas com Fogos. Gastar Fogos não reduz o bônus de produção.</p>
+          <ul id="firework-upgrade-list" class="upgrade-list"></ul>
         </div>
       </div>
     </section>
@@ -227,6 +238,27 @@
       </div>
 
       <div class="card">
+        <h3 class="card-title">Aparência</h3>
+        <p class="card-note">Escolha as cores do jogo. A escolha fica salva neste aparelho.</p>
+        <div class="theme-group" role="group" aria-label="Aparência do jogo">
+          <button type="button" class="theme-button" data-theme-option="dark" aria-pressed="true">Escuro (padrão)</button>
+          <button type="button" class="theme-button" data-theme-option="light" aria-pressed="false">Claro</button>
+          <button type="button" class="theme-button" data-theme-option="high-contrast" aria-pressed="false">Alto contraste</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Embrulho automático</h3>
+        <p class="card-note">Com esta opção ligada, o jogo embrulha presentes sozinho na velocidade escolhida, como se você segurasse o botão. Ele para quando a página fica oculta e enquanto um diálogo estiver aberto. A velocidade de 7 por segundo equivale a segurar o botão.</p>
+        <button type="button" id="auto-wrap-button" class="ctrl-button toggle-button" aria-pressed="false"><span>Embrulhar automaticamente</span> <span id="auto-wrap-state" class="toggle-state" aria-hidden="true">Desligado</span></button>
+        <div class="auto-wrap-rate-group" role="group" aria-label="Velocidade do embrulho automático">
+          <button type="button" class="auto-wrap-rate-button" data-auto-wrap-rate="3" aria-pressed="false">3 por segundo</button>
+          <button type="button" class="auto-wrap-rate-button" data-auto-wrap-rate="5" aria-pressed="true">5 por segundo</button>
+          <button type="button" class="auto-wrap-rate-button" data-auto-wrap-rate="7" aria-pressed="false">7 por segundo</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h3 class="card-title">Som</h3>
         <button type="button" id="mute-button" class="ctrl-button">Mudo: não</button>
         <div class="font-controls">
@@ -237,8 +269,22 @@
       </div>
 
       <div class="card">
+        <h3 class="card-title">Trenó de Passagem</h3>
+        <p class="card-note">Com esta opção ligada, o Trenó é resgatado sozinho assim que aparece, com a mesma recompensa.</p>
+        <button type="button" id="sleigh-auto-button" class="ctrl-button toggle-button" aria-pressed="false"><span>Resgatar o Trenó automaticamente</span> <span id="sleigh-auto-state" class="toggle-state" aria-hidden="true">Desligado</span></button>
+      </div>
+
+      <div class="card">
         <h3 class="card-title">Progresso</h3>
         <p class="card-note">O jogo salva sozinho neste aparelho.</p>
+        <button type="button" id="ad-privacy-button" class="ctrl-button" hidden>Privacidade dos anúncios</button>
+        <div class="save-actions">
+          <button type="button" id="export-button" class="ctrl-button">Exportar progresso</button>
+          <button type="button" id="import-button" class="ctrl-button" aria-describedby="import-error">Importar progresso</button>
+          <button type="button" id="import-paste-button" class="ctrl-button" aria-describedby="import-error">Importar colando o código</button>
+        </div>
+        <input type="file" id="import-file" accept=".txt,text/plain" hidden>
+        <p id="import-error" class="save-error" hidden></p>
         <button type="button" id="reset-button" class="ctrl-button danger-button">Reiniciar progresso</button>
         <div id="reset-confirm" class="confirm-box" hidden>
           <p>Tem certeza? Todo o progresso será apagado, inclusive as Estrelas de Natal e as melhorias da Loja de Estrelas.</p>
@@ -250,7 +296,7 @@
 
     <section id="panel-achievements" class="panel" role="tabpanel" aria-labelledby="tab-achievements" hidden>
       <h2 class="section-title" tabindex="-1" data-tab-focus>Conquistas</h2>
-      <p id="achievements-count" class="balance-line">0 de 25 conquistas</p>
+      <p id="achievements-count" class="balance-line">0 de 37 conquistas</p>
       <ul id="achievement-list" class="achievement-list"></ul>
     </section>
 
@@ -262,12 +308,15 @@
         <ul class="info-list">
           <li><strong>Embrulhar presentes:</strong> toque no botão grande ou pressione Espaço/Enter na aba Jogo.</li>
           <li><strong>Embrulhar sem parar:</strong> segure o botão grande, ou segure Espaço ou Enter, para embrulhar repetidamente.</li>
+          <li><strong>Embrulho automático:</strong> em Configurações, a opção "Embrulhar automaticamente" (desligada por padrão) embrulha sozinha a 3, 5 ou 7 por segundo, sem precisar segurar o botão. Ela para com a página oculta e com qualquer diálogo aberto.</li>
           <li><strong>Melhorias e Brinquedos prontos:</strong> compre melhorias de clique, produção automática e, após o primeiro Natal, upgrades de Brinquedos prontos.</li>
           <li><strong>Presentes-surpresa e presente diário:</strong> alcançando marcos e uma vez por dia chegam presentes-surpresa com pacotes de presentes, bônus de temporada ou uma Estrela rara.</li>
           <li><strong>Nevasca:</strong> evento aleatório que dobra cliques e produção automática por 30 segundos.</li>
+          <li><strong>Trenó de Passagem:</strong> evento aleatório que fica disponível por 45 segundos, contados só com a página visível. Resgate pelo botão na aba Jogo ou pela tecla T. A recompensa é o maior valor entre 90 segundos de produção automática e 25 cliques. Em Configurações, a opção "Resgatar o Trenó automaticamente" (desligada por padrão) resgata o Trenó sozinho assim que ele aparece, com o mesmo anúncio e a mesma recompensa.</li>
+          <li><strong>Impulso de 5 vezes (só no aplicativo):</strong> a cada 30 minutos aparece, na aba Jogo, um botão para assistir a um anúncio e receber produção e cliques em 5 vezes por 60 segundos. Depois de usar, ele volta 30 minutos mais tarde. O tempo conta só com a página visível.</li>
           <li><strong>Noite de Natal (1º prestígio):</strong> entregue seus presentes para ganhar Estrelas de Natal permanentes e liberar a Loja de Estrelas.</li>
           <li><strong>Véspera de Ano Novo (2º prestígio):</strong> troque Brinquedos prontos por Fogos de Artifício permanentes.</li>
-          <li><strong>Progresso offline e salvamento:</strong> o jogo salva automaticamente no navegador e continua produzindo enquanto você está fora.</li>
+          <li><strong>Progresso offline e salvamento:</strong> o jogo salva automaticamente neste aparelho e continua produzindo enquanto você está fora.</li>
         </ul>
       </div>
 
@@ -329,12 +378,50 @@
     <h2 id="new-year-dialog-title" class="dialog-title" tabindex="-1">Celebrar a Véspera de Ano Novo?</h2>
     <div id="new-year-dialog-desc" class="dialog-desc">
       <p id="new-year-dialog-gain"></p>
-      <p>Você perde: presentes, melhorias da oficina, marcos, baús pendentes, brinquedos prontos, Estrelas de Natal e a Loja de Estrelas, incluindo seus descontos e outras melhorias permanentes.</p>
-      <p>Você mantém: Fogos de Artifício, o bônus de Fogos, conquistas, contadores vitalícios, configurações e o presente diário.</p>
+      <p>Você perde: presentes, melhorias da oficina, marcos, baús pendentes, brinquedos prontos e a parte não conservada das Estrelas e da Loja de Estrelas.</p>
+      <p>Você mantém: a parte conservada das Estrelas e da Loja de Estrelas, a Loja de Fogos, Fogos de Artifício, o bônus de Fogos, conquistas, contadores vitalícios, configurações e o presente diário.</p>
     </div>
     <div class="dialog-actions">
       <button type="button" id="new-year-cancel-button" class="ctrl-button" autofocus>Cancelar</button>
       <button type="button" id="new-year-confirm-button" class="ctrl-button primary-button">Sim, celebrar e reiniciar</button>
+    </div>
+  </dialog>
+
+  <dialog id="import-dialog" class="dialog" aria-labelledby="import-dialog-title" aria-describedby="import-dialog-desc">
+    <h2 id="import-dialog-title" class="dialog-title" tabindex="-1">Importar progresso?</h2>
+    <div id="import-dialog-desc" class="dialog-desc">
+      <p>Isto substitui o progresso deste aparelho.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="import-confirm-button" class="ctrl-button danger-button">Sim, substituir</button>
+      <button type="button" id="import-cancel-button" class="ctrl-button">Cancelar</button>
+    </div>
+  </dialog>
+
+  <dialog id="export-code-dialog" class="dialog" aria-labelledby="export-code-title" aria-describedby="export-code-desc">
+    <h2 id="export-code-title" class="dialog-title" tabindex="-1">Código do progresso</h2>
+    <div id="export-code-desc" class="dialog-desc">
+      <p>Este aparelho não abriu o gerenciador de arquivos. Copie o código abaixo e guarde em um lugar seguro, como um bloco de notas ou uma mensagem para você mesmo. Para recuperar o progresso, use "Importar colando o código" em Configurações.</p>
+    </div>
+    <label for="export-code-text" class="code-label">Código do progresso</label>
+    <textarea id="export-code-text" class="code-box" rows="6" readonly></textarea>
+    <div class="dialog-actions">
+      <button type="button" id="export-code-copy-button" class="ctrl-button primary-button">Copiar código</button>
+      <button type="button" id="export-code-close-button" class="ctrl-button">Fechar</button>
+    </div>
+  </dialog>
+
+  <dialog id="import-paste-dialog" class="dialog" aria-labelledby="import-paste-title" aria-describedby="import-paste-desc">
+    <h2 id="import-paste-title" class="dialog-title" tabindex="-1">Importar colando o código</h2>
+    <div id="import-paste-desc" class="dialog-desc">
+      <p>Cole o código do progresso que você copiou ao exportar.</p>
+    </div>
+    <label for="import-paste-text" class="code-label">Código do progresso</label>
+    <textarea id="import-paste-text" class="code-box" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p id="import-paste-error" class="save-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="import-paste-continue-button" class="ctrl-button primary-button">Continuar</button>
+      <button type="button" id="import-paste-cancel-button" class="ctrl-button">Cancelar</button>
     </div>
   </dialog>
 
@@ -345,7 +432,16 @@
     <div class="dialog-actions">
       <button type="button" id="chest-open-button" class="ctrl-button primary-button">Toque para abrir o presente</button>
       <button type="button" id="chest-open-all-button" class="ctrl-button" hidden>Abrir todos</button>
+      <button type="button" id="chest-double-button" class="ctrl-button" hidden>Assistir a um anúncio e dobrar a recompensa</button>
       <button type="button" id="chest-close-button" class="ctrl-button primary-button" hidden>Continuar</button>
+    </div>
+  </dialog>
+
+  <dialog id="tab-paused-dialog" class="dialog" aria-labelledby="tab-paused-title" aria-describedby="tab-paused-text">
+    <h2 id="tab-paused-title" class="dialog-title" tabindex="-1">Jogo pausado</h2>
+    <p id="tab-paused-text">O jogo foi aberto em outra aba. Esta aba foi pausada para não sobrescrever seu progresso.</p>
+    <div class="dialog-actions">
+      <button type="button" id="tab-paused-resume" class="ctrl-button">Continuar aqui</button>
     </div>
   </dialog>
 
@@ -353,6 +449,8 @@
   <script src="js/upgrades.js"></script>
   <script src="js/prestige.js"></script>
   <script src="js/achievements.js"></script>
+  <script src="js/tabs.js"></script>
+  <script src="js/ads.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

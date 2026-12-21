@@ -34,7 +34,54 @@ Use um save de teste separado ou faça backup do save antes de iniciar.
 - [ ] Diálogo da Véspera compara o multiplicador atual (Estrelas e Fogos) com o multiplicador depois da Véspera.
 - [ ] Recompensa diária: fechar o diálogo com Esc não o reabre; o botão na aba Jogo reabre; uma recompensa não reivindicada é coletada automaticamente no dia seguinte.
 - [ ] Abas Jogo e Estrelas de Natal mostram indicador visual e texto para leitor de tela; teclas T (trenó) e B (presente-surpresa) funcionam.
+- [ ] Tocar rápido, sem segurar, até ativar o Ritmo da Oficina: ao soltar, o jogo não pode continuar embrulhando sozinho (o contador de cliques totais fica parado).
+- [ ] Em Configurações, "Embrulho automático": botão com aria-pressed, desligado por padrão, com escolha de 3, 5 ou 7 por segundo (padrão 5, máximo 7). Ligado, os presentes sobem na taxa escolhida e `totalClicks` acompanha; desligado, para. Pausa com a aba oculta e com qualquer diálogo aberto, e retoma sozinho depois. Não anuncia a cada embrulho; só ao ligar, desligar e trocar a velocidade. Trocar a velocidade toca o mesmo som da troca de abas (mudo respeita). Escolha lembrada após recarregar e após reiniciar o progresso. Save antigo sem `autoWrapEnabled` e `autoWrapRate` carrega desligado, a 5 por segundo.
+- [ ] Trenó de Passagem dura 45 segundos e só conta tempo com a página visível. Em Configurações, "Resgatar o Trenó automaticamente" é botão com aria-pressed, começa desligado, é lembrado após recarregar e, ligado, resgata o Trenó sozinho com o mesmo anúncio e a mesma recompensa. Ligar e desligar toca um som curto diferente para cada estado (mudo respeita). Save antigo sem o campo carrega com a opção desligada.
 - [ ] Botões de compra: texto visível e nome acessível começam iguais; "1 unidade" no singular.
 - [ ] Texto selecionável e menu de contexto disponíveis fora do botão de embrulhar; zoom de pinça funciona no botão.
+- [ ] Barra de abas inferior em 320, 375 e 430 px com fonte em 150% e 200%: ocupa no máximo 2 linhas, mostra as 6 abas, nenhum rótulo é cortado no meio da palavra e o indicador de alerta continua visível.
+- [ ] Botão Embrulhar Presente em 320 px com fonte em 200%: as palavras "Embrulhar" e "Presente" não são cortadas no meio.
 - [ ] Modo de alto contraste do sistema: aba selecionada, barras de progresso e botão de quantidade continuam distinguíveis.
 - [ ] Voltar à página depois de suspender o aparelho credita a ausência corretamente.
+- [ ] Em Configurações, card "Aparência": três botões com aria-pressed (Escuro (padrão), Claro, Alto contraste), só um pressionado por vez. Trocar o tema muda `data-theme` no `html`, `<meta name="theme-color">` e `color-scheme`, anuncia uma vez pela região polite e mantém o foco no botão. Em cada tema, percorrer as 6 abas, as sub-abas, os diálogos (baú, Véspera, boas-vindas, produção offline) e conferir foco visível, aba selecionada, botão de quantidade e de velocidade selecionados, alerta de aba, barras de progresso e botão Embrulhar Presente.
+- [ ] Tema lembrado após recarregar, sem piscar o tema escuro antes do tema salvo, e preservado após reiniciar o progresso. Save antigo sem `theme` carrega em Escuro (ou em Alto contraste se o sistema pede `prefers-contrast: more`); uma escolha salva nunca é sobrescrita por `prefers-contrast`.
+- [ ] Contraste: texto AA (4,5:1) em Escuro e Claro e AAA (7:1) em Alto contraste; bordas de controles com pelo menos 3:1. Modo `forced-colors` continua funcionando.
+
+## Loja de Fogos
+
+- [ ] A Véspera conserva 70% das Estrelas e dos níveis (80% ou 90% com Memória do Natal) e o diálogo mostra o multiplicador antes e depois.
+- [ ] Comprar as quatro melhorias: um anúncio por compra, foco no mesmo botão, níveis mantidos após Véspera e recarga.
+- [ ] Save antigo carrega com `fireworkUpgrades` zerado; reiniciar o progresso zera a Loja de Fogos.
+
+## Loja de Estrelas
+
+- [ ] Save com níveis comprados carrega com os mesmos níveis; Trenó Turbinado mostra o novo custo do próximo nível, sem alterar o saldo de Estrelas.
+- [ ] Após a Noite de Natal e a Véspera, Começo Rápido dá o maior valor entre 1.000 presentes e 0,2% do melhor total, por nível, e as linhas alcançadas já aparecem.
+- [ ] Duendes Aprendizes começam a temporada com Duendes, Mesas e Esteiras; comprar um nível soma só a diferença e um único anúncio é lido.
+
+## Marcos e conquistas avançados
+
+- [ ] Carregar um save antigo: as 6 melhorias novas em nível 0, sem erros, e o total de 37 conquistas.
+- [ ] Passar de 1e16 presentes: o leitor de tela anuncia o marco uma vez e o presente-surpresa abre.
+
+## Várias abas
+
+- [ ] Abrir duas abas: a mais antiga pausa e o leitor de tela lê o aviso uma vez.
+- [ ] Escape não fecha o aviso.
+- [ ] "Continuar aqui" inverte os papéis e o foco vai para o botão de embrulhar.
+- [ ] O progresso nunca volta para trás.
+
+## Exportar e importar progresso
+
+- [ ] Exportar: abre a escolha de pasta onde há suporte (ou "Salvar em Arquivos" no iOS); nos demais, baixa o arquivo. O resultado é anunciado e nenhum código aparece na tela.
+- [ ] Importar: abre o seletor de arquivos; arquivo válido mostra "Isto substitui o progresso deste aparelho"; Cancelar e Escape devolvem o foco ao botão.
+- [ ] Confirmar: o jogo recarrega em Configurações, anuncia "Progresso importado" e mostra o progresso do arquivo.
+- [ ] Arquivo vazio, cortado ou com número negativo: mensagem de erro e nada muda.
+- [ ] Zoom 200% e texto grande: botões sem rolagem horizontal.
+
+## Anúncios recompensados
+
+- [ ] No app, os botões de anúncio só aparecem com o anúncio carregado.
+- [ ] Fechar o anúncio antes do fim não dá prêmio.
+- [ ] Assistir até o fim dá o prêmio uma única vez.
+- [ ] Na versão web, nenhum botão de anúncio aparece.

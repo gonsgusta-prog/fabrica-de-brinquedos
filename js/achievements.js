@@ -29,6 +29,18 @@
     { id: 'three-new-years', metric: 'newYears', target: 3, name: 'Virada de Tradição', description: 'Celebre 3 Vésperas de Ano Novo.' },
     { id: 'first-firework', metric: 'fireworksEarned', target: 1, name: 'Primeiro Fogo', description: 'Ganhe seu primeiro Fogo de Artifício.' },
     { id: 'ten-fireworks', metric: 'fireworksEarned', target: 10, name: 'Show de Fogos', description: 'Ganhe 10 Fogos de Artifício ao longo da jornada.' },
-    { id: 'hundred-upgrades', metric: 'upgradesBought', target: 100, name: 'Fábrica Completa', description: 'Compre 100 melhorias na oficina.' }
+    { id: 'hundred-upgrades', metric: 'upgradesBought', target: 100, name: 'Fábrica Completa', description: 'Compre 100 melhorias na oficina.' },
+    { id: 'quadrillion-gifts', metric: 'lifetimeGifts', target: 1e15, name: 'Galáxia de Presentes', description: 'Embrulhe 1 quatrilhão de presentes no total.' },
+    { id: 'quintillion-gifts', metric: 'lifetimeGifts', target: 1e18, name: 'Universo Embrulhado', description: 'Embrulhe 1 quintilhão de presentes no total.' },
+    { id: 'hundred-thousand-clicks', metric: 'totalClicks', target: 100000, name: 'Mãos Lendárias', description: 'Dê 100.000 cliques de embrulho.' },
+    { id: 'two-hundred-fifty-upgrades', metric: 'upgradesBought', target: 250, name: 'Oficina Monumental', description: 'Compre 250 melhorias na oficina.' },
+    { id: 'ten-christmases', metric: 'christmases', target: 10, name: 'Dez Noites de Natal', description: 'Celebre 10 Natais na oficina.' },
+    { id: 'hundred-stars', metric: 'starsEarned', target: 100, name: 'Céu Estrelado', description: 'Ganhe 100 Estrelas de Natal ao longo das temporadas.' },
+    { id: 'thousand-stars', metric: 'starsEarned', target: 1000, name: 'Via Láctea Natalina', description: 'Ganhe 1.000 Estrelas de Natal ao longo das temporadas.' },
+    { id: 'fifty-fireworks', metric: 'fireworksEarned', target: 50, name: 'Céu em Festa', description: 'Ganhe 50 Fogos de Artifício ao longo da jornada.' },
+    { id: 'ten-new-years', metric: 'newYears', target: 10, name: 'Dez Viradas', description: 'Celebre 10 Vésperas de Ano Novo.' },
+    { id: 'first-sleigh', metric: 'sleighsClaimed', target: 1, name: 'Carona no Trenó', description: 'Resgate seu primeiro Trenó.' },
+    { id: 'twenty-five-sleighs', metric: 'sleighsClaimed', target: 25, name: 'Guardião do Trenó', description: 'Resgate 25 Trenós.' },
+    { id: 'ten-snowstorms', metric: 'snowstormsSeen', target: 10, name: 'Amigo da Nevasca', description: 'Aproveite 10 Nevascas.' }
   ];
 })();

@@ -10,21 +10,30 @@
   const ACHIEVEMENTS = TF.ACHIEVEMENTS;
   const getUpgradeCost = TF.getUpgradeCost;
   const audio = TF.audio;
+  const theme = TF.theme;
 
   // Same key as older versions on purpose, so existing saves keep loading.
   const SAVE_KEY = 'toy-factory-save-v1';
   const LEGACY_BACKUP_KEY = 'toy-factory-save-v1-backup-before-prestige';
   const UNREADABLE_BACKUP_KEY = 'toy-factory-save-v1-backup-unreadable';
   const SAVE_VERSION = 3;
+  const IMPORT_BACKUP_KEY = 'toy-factory-save-v1-backup-before-import';
+  const IMPORTED_FLAG_KEY = 'toy-factory-imported';
+  const MAX_IMPORT_LENGTH = 200000;
   const FONT_STEPS = [1, 1.125, 1.25, 1.5, 1.75, 2];
   const DEFAULT_FONT_STEP = 3;
   const OFFLINE_NOTICE_MIN_SECONDS = 30;
   const OFFLINE_TICK_THRESHOLD_SECONDS = 5;
+  const AUTO_WRAP_RATES = [3, 5, 7];
+  const DEFAULT_AUTO_WRAP_RATE = 5;
+  const AUTO_WRAP_MAX_RATE = 7;
 
   const els = {};
   const cards = {};
   const toyCards = {};
   const starCards = {};
+  const fireworkCards = {};
+  const FIREWORK_UPGRADES = TF.FIREWORK_UPGRADES;
   const achievementCards = {};
   const textCache = {};
   let state = createDefaultState();
@@ -35,6 +44,8 @@
   let snowstormActive = false;
   let snowstormRemaining = 0;
   let snowstormNextIn = 0;
+  let adBoostRemaining = 0;
+  let adBoostWasAvailable = false;
   let toyUnlockAnnounced = {};
   let buyMode = '1';
   let comboClicks = 0;
@@ -47,19 +58,25 @@
   let suppressWrapClickUntil = 0;
   let activeHoldSource = null;
   let holdInterval = null;
+  let autoWrapInterval = null;
   let dailyDismissed = false;
   let lastTickWall = Date.now();
+  let pendingImport = null; // JSON text waiting for confirmation
+  let importReloading = false; // blocks saves so the old state does not overwrite the import
 
   const SNOWSTORM_MIN_DELAY = 240;
   const SNOWSTORM_MAX_DELAY = 480;
   const SNOWSTORM_DURATION = 30;
+  const AD_BOOST_MULTIPLIER = 5;
+  const AD_BOOST_DURATION = 60; // seconds, counted only while the page is visible
+  const AD_BOOST_COOLDOWN_MS = 30 * 60 * 1000; // the boost button returns 30 minutes after it is used
   const COMBO_CLICK_TARGET = 25;
   const COMBO_WINDOW_SECONDS = 3;
   const COMBO_DURATION = 15;
   const COMBO_MULTIPLIER = 1.5;
   const SLEIGH_MIN_DELAY = 120;
   const SLEIGH_MAX_DELAY = 240;
-  const SLEIGH_DURATION = 20;
+  const SLEIGH_DURATION = 45;
   const HOLD_INTERVAL_MS = 140;
   const HOLD_COMBO_REDUCTION_MS = 10;
   const HOLD_SNOWSTORM_REDUCTION_MS = 20;
@@ -79,11 +96,11 @@
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, toyOwned: toyOwned, toys: 0, totalToys: 0, milestoneIndex: 0,
       muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
       totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, playTimeSeconds: 0, bestRate: 0, bestSeasonTotal: 0,
-      snowstormsSeen: 0, sleighsClaimed: 0, achievements: achievements, achievementsSeen: achievementsSeen,
+      snowstormsSeen: 0, sleighsClaimed: 0, sleighAutoClaim: false, autoWrapEnabled: false, autoWrapRate: DEFAULT_AUTO_WRAP_RATE, theme: theme.DEFAULT_THEME, themeAuto: true, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
       stars: 0, starsEarned: 0, christmases: 0, prestigeUpgrades: prestigeUpgrades, prestigeAnnounced: false,
-      pendingChests: 0, chestMilestones: [], lastDailyDate: '', dailyDaysPlayed: 0, dailyRewardPending: false, dailyReward: null, welcomeSeen: false, seasonClickBonus: 0, seasonAutoBonus: 0,
-      fireworks: 0, fireworksEarned: 0, newYears: 0, newYearUnlocked: false, newYearAnnounced: false
+      pendingChests: 0, chestMilestones: [], lastDailyDate: '', dailyDaysPlayed: 0, dailyRewardPending: false, dailyReward: null, welcomeSeen: false, seasonClickBonus: 0, seasonAutoBonus: 0, adBoostReadyAt: 0,
+      fireworks: 0, fireworksEarned: 0, fireworkUpgrades: {}, newYears: 0, newYearUnlocked: false, newYearAnnounced: false
     };
   }
 
@@ -204,7 +221,7 @@
   /* ---------- Derived values ---------- */
 
   function getEffects() {
-    return TF.getPrestigeEffects(state.prestigeUpgrades);
+    return TF.getPrestigeEffects(state.prestigeUpgrades, state.fireworkUpgrades);
   }
 
   function getStarMultiplier() {
@@ -212,11 +229,15 @@
   }
 
   function getFireworkMultiplier() {
-    return TF.getFireworkBonus(state.fireworksEarned);
+    return TF.getFireworkBonus(state.fireworksEarned, state.fireworkUpgrades);
   }
 
   function getSnowstormMultiplier() {
     return snowstormActive && !document.hidden ? 2 : 1;
+  }
+
+  function getBoostMultiplier() {
+    return adBoostRemaining > 0 && !document.hidden ? AD_BOOST_MULTIPLIER : 1;
   }
 
   function getComboMultiplier() {
@@ -227,14 +248,14 @@
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'click' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 1);
-    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier() * getComboMultiplier();
+    return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().clickMultiplier * (1 + state.seasonClickBonus) * getSnowstormMultiplier() * getComboMultiplier() * getBoostMultiplier();
   }
 
   function getRate(includeSnowstorm) {
     const base = UPGRADES.reduce(function (sum, upgrade) {
       return upgrade.type === 'auto' ? sum + upgrade.power * state.owned[upgrade.id] : sum;
     }, 0);
-    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
+    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier() * getBoostMultiplier();
     const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
     return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
   }
@@ -243,7 +264,7 @@
     const base = TOY_UPGRADES.reduce(function (sum, upgrade) {
       return sum + upgrade.power * state.toyOwned[upgrade.id];
     }, 0);
-    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier();
+    const eventMultiplier = includeSnowstorm === false ? 1 : getSnowstormMultiplier() * getBoostMultiplier();
     const comboMultiplier = includeSnowstorm === false ? 1 : getComboMultiplier();
     return base * getStarMultiplier() * getFireworkMultiplier() * getEffects().autoMultiplier * (1 + state.seasonAutoBonus) * eventMultiplier * comboMultiplier;
   }
@@ -345,6 +366,7 @@
   /* ---------- Save / load ---------- */
 
   function saveState() {
+    if (importReloading || !window.TabGuard.canWrite()) return;
     state.savedAt = Date.now();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (error) { /* storage unavailable */ }
   }
@@ -356,14 +378,19 @@
     } catch (error) { /* storage unavailable */ }
   }
 
-  function loadState() {
-    let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch (error) { return; }
-    if (!raw) return;
+  // Without an argument, reads the stored save. With a text (import), applies it with the same
+  // sanitizing and returns false on failure, leaving the current state and storage untouched.
+  function loadState(inputText) {
+    const isImport = typeof inputText === 'string';
+    let raw = inputText;
+    if (!isImport) {
+      try { raw = localStorage.getItem(SAVE_KEY); } catch (error) { return false; }
+    }
+    if (!raw) return false;
     try {
       const data = JSON.parse(raw);
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('unreadable save');
-      if (!(data.version >= SAVE_VERSION)) backupLegacySave(raw);
+      if (!isImport && !(data.version >= SAVE_VERSION)) backupLegacySave(raw);
       const safe = function (value, fallback) { return Number.isFinite(value) && value >= 0 ? value : fallback; };
       const safeInt = function (value, fallback) { return Math.floor(safe(value, fallback)); };
       const next = createDefaultState();
@@ -384,6 +411,11 @@
       next.bestSeasonTotal = Math.max(safe(data.bestSeasonTotal, 0), next.total);
       next.snowstormsSeen = safeInt(data.snowstormsSeen, 0);
       next.sleighsClaimed = safeInt(data.sleighsClaimed, 0);
+      next.sleighAutoClaim = data.sleighAutoClaim === true;
+      next.autoWrapEnabled = data.autoWrapEnabled === true;
+      next.autoWrapRate = AUTO_WRAP_RATES.indexOf(data.autoWrapRate) !== -1 ? data.autoWrapRate : DEFAULT_AUTO_WRAP_RATE;
+      next.themeAuto = !theme.isValidTheme(data.theme) || data.themeAuto === true;
+      next.theme = theme.isValidTheme(data.theme) ? data.theme : theme.DEFAULT_THEME;
       next.toys = safe(data.toys, 0);
       next.totalToys = Math.max(safe(data.totalToys, 0), next.toys);
       TOY_UPGRADES.forEach(function (upgrade) {
@@ -425,14 +457,256 @@
       next.dailyRewardPending = data.dailyRewardPending === true && savedDailyReward !== null;
       next.seasonClickBonus = safe(data.seasonClickBonus, 0);
       next.seasonAutoBonus = safe(data.seasonAutoBonus, 0);
+      // A clock set far ahead cannot lock the boost away for good.
+      next.adBoostReadyAt = Math.min(safe(data.adBoostReadyAt, 0), Date.now() + AD_BOOST_COOLDOWN_MS);
       PRESTIGE_UPGRADES.forEach(function (upgrade) {
         next.prestigeUpgrades[upgrade.id] = Math.min(upgrade.maxLevel, safeInt(data.prestigeUpgrades && data.prestigeUpgrades[upgrade.id], 0));
       });
+      FIREWORK_UPGRADES.forEach(function (upgrade) {
+        next.fireworkUpgrades[upgrade.id] = Math.min(upgrade.maxLevel, safeInt(data.fireworkUpgrades && data.fireworkUpgrades[upgrade.id], 0));
+      });
       state = next;
+      return true;
     } catch (error) {
+      if (isImport) return false;
       try { localStorage.setItem(UNREADABLE_BACKUP_KEY, raw); } catch (storageError) { /* ignore */ }
       state = createDefaultState();
+      return false;
     }
+  }
+
+  /* ---------- Export / import ---------- */
+
+  function encodeSave(json) {
+    let binary = '';
+    new TextEncoder().encode(json).forEach(function (byte) { binary += String.fromCharCode(byte); });
+    return btoa(binary);
+  }
+
+  // Returns the JSON text of a valid code, or throws an Error with a message for the player.
+  function decodeSaveCode(code) {
+    const compact = code.replace(/\s+/g, '');
+    if (!compact) throw new Error('O arquivo está vazio.');
+    if (compact.length > MAX_IMPORT_LENGTH) throw new Error('O arquivo é grande demais para ser um progresso deste jogo.');
+    let json;
+    let data;
+    try {
+      const bytes = Uint8Array.from(atob(compact), function (char) { return char.charCodeAt(0); });
+      json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      data = JSON.parse(json);
+    } catch (error) {
+      throw new Error('Arquivo inválido ou incompleto. Escolha um arquivo exportado por este jogo.');
+    }
+    const isObject = function (value) { return value !== null && typeof value === 'object' && !Array.isArray(value); };
+    const isAmount = function (value) { return Number.isFinite(value) && value >= 0; };
+    if (!isObject(data)) throw new Error('Este arquivo não contém um progresso do jogo.');
+    if (!Number.isFinite(data.version) || data.version < 1) throw new Error('O arquivo não informa uma versão de progresso válida.');
+    if (data.version > SAVE_VERSION) throw new Error('Este arquivo é de uma versão mais nova do jogo. Atualize o jogo e tente de novo.');
+    if (!isAmount(data.gifts) || !isAmount(data.total) || !isObject(data.owned)) throw new Error('O progresso no arquivo está incompleto ou danificado.');
+    const defaults = createDefaultState();
+    const badNumber = Object.keys(defaults).some(function (key) {
+      return typeof defaults[key] === 'number' && data[key] !== undefined && !isAmount(data[key]);
+    });
+    const badLevel = ['owned', 'toyOwned', 'prestigeUpgrades', 'fireworkUpgrades'].some(function (key) {
+      if (data[key] === undefined) return false;
+      return !isObject(data[key]) || !Object.keys(data[key]).every(function (id) { return isAmount(data[key][id]); });
+    });
+    if (badNumber || badLevel) throw new Error('O arquivo tem valores numéricos inválidos.');
+    return json;
+  }
+
+  function showImportError(message) {
+    els.importError.textContent = message + ' Nada foi alterado.';
+    els.importError.hidden = false;
+    announce(els.importError.textContent);
+  }
+
+  function clearImportError() {
+    els.importError.hidden = true;
+    els.importError.textContent = '';
+  }
+
+  function downloadFile(file) {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    announce('Arquivo ' + file.name + ' enviado para os downloads.');
+  }
+
+  function openDialog(dialog) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeDialog(dialog) {
+    if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
+  // Last resort when no file manager, share sheet or download is available (some app WebViews).
+  function openExportCodeDialog(code) {
+    const dialog = document.getElementById('export-code-dialog');
+    document.getElementById('export-code-text').value = code;
+    openDialog(dialog);
+    document.getElementById('export-code-title').focus();
+    announce('O gerenciador de arquivos não abriu neste aparelho. Copie o código do progresso para guardar.');
+  }
+
+  function copyExportCode() {
+    const area = document.getElementById('export-code-text');
+    const done = function () { announce('Código copiado.'); };
+    const fallback = function () {
+      area.focus();
+      area.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch (error) { /* ignore */ }
+      announce(copied ? 'Código copiado.' : 'Não foi possível copiar sozinho. O código está selecionado: use a opção Copiar do seu aparelho.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value).then(done, fallback);
+    else fallback();
+  }
+
+  function closeExportCodeDialog() {
+    closeDialog(document.getElementById('export-code-dialog'));
+    els.exportButton.focus();
+  }
+
+  function openImportPasteDialog() {
+    clearImportError();
+    const error = document.getElementById('import-paste-error');
+    error.hidden = true;
+    error.textContent = '';
+    document.getElementById('import-paste-text').value = '';
+    openDialog(document.getElementById('import-paste-dialog'));
+    document.getElementById('import-paste-title').focus();
+  }
+
+  function closeImportPasteDialog() {
+    closeDialog(document.getElementById('import-paste-dialog'));
+    document.getElementById('import-paste-button').focus();
+  }
+
+  function submitImportPaste() {
+    const area = document.getElementById('import-paste-text');
+    const error = document.getElementById('import-paste-error');
+    try {
+      pendingImport = decodeSaveCode(area.value);
+    } catch (problem) {
+      error.textContent = problem.message + ' Nada foi alterado.';
+      error.hidden = false;
+      area.focus();
+      return;
+    }
+    closeDialog(document.getElementById('import-paste-dialog'));
+    openDialog(els.importDialog);
+    els.importDialogTitle.focus();
+  }
+
+  // Order: save picker (desktop browsers), share sheet (phones and tablets, offers "Salvar em Arquivos"
+  // or Drive), then a normal download. Inside the app a download does nothing, so the code is shown instead.
+  async function exportProgress() {
+    const name = 'fabrica-de-brinquedos-' + getLocalDateKey() + '.txt';
+    let code;
+    let file = null;
+    try {
+      code = encodeSave(JSON.stringify(state));
+    } catch (error) {
+      announce('Não foi possível exportar o progresso neste aparelho.');
+      return;
+    }
+    try { file = new File([code], name, { type: 'text/plain' }); } catch (error) { file = null; }
+    if (!file) { openExportCodeDialog(code); return; }
+    try {
+      if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Progresso do jogo', accept: { 'text/plain': ['.txt'] } }] });
+        const writable = await handle.createWritable();
+        await writable.write(file);
+        await writable.close();
+        announce('Progresso salvo no arquivo.');
+        return;
+      }
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Progresso da Fábrica de Brinquedos' });
+        announce('Exportação concluída.');
+        return;
+      }
+    } catch (error) {
+      if (error && error.name === 'AbortError') { announce('Exportação cancelada.'); return; }
+    }
+    if (window.AndroidAPI) { openExportCodeDialog(code); return; }
+    try {
+      downloadFile(file);
+    } catch (error) {
+      openExportCodeDialog(code);
+    }
+  }
+
+  function chooseImportFile() {
+    clearImportError();
+    els.importFile.value = '';
+    els.importFile.click();
+  }
+
+  async function onImportFileChange() {
+    const file = els.importFile.files[0];
+    if (!file) return;
+    els.importButton.focus();
+    try {
+      if (file.size > MAX_IMPORT_LENGTH) throw new Error('O arquivo é grande demais para ser um progresso deste jogo.');
+      const text = await file.text().catch(function () { throw new Error('Não foi possível ler o arquivo.'); });
+      pendingImport = decodeSaveCode(text);
+    } catch (error) {
+      showImportError(error.message);
+      return;
+    }
+    if (typeof els.importDialog.showModal === 'function') els.importDialog.showModal();
+    else els.importDialog.setAttribute('open', '');
+    els.importDialogTitle.focus();
+  }
+
+  function closeImportDialog() {
+    pendingImport = null;
+    if (typeof els.importDialog.close === 'function') els.importDialog.close();
+    else els.importDialog.removeAttribute('open');
+    els.importButton.focus();
+  }
+
+  function confirmImport() {
+    const json = pendingImport;
+    closeImportDialog();
+    if (json === null || !window.TabGuard.canWrite()) return;
+    const current = state;
+    if (!loadState(json)) { showImportError('Não foi possível ler este progresso.'); return; }
+    const imported = state;
+    state = current;
+    // The file restores the game as it was exported: no offline production for the time it was stored.
+    imported.savedAt = Date.now();
+    try {
+      localStorage.setItem(IMPORT_BACKUP_KEY, JSON.stringify(current));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(imported));
+    } catch (error) {
+      showImportError('Não foi possível gravar o progresso neste aparelho.');
+      return;
+    }
+    importReloading = true;
+    try { sessionStorage.setItem(IMPORTED_FLAG_KEY, '1'); } catch (error) { /* ignore */ }
+    window.location.reload();
+  }
+
+  // After the reload, goes back to Settings instead of the top of the game.
+  function focusAfterImport() {
+    try {
+      if (!sessionStorage.getItem(IMPORTED_FLAG_KEY)) return;
+      sessionStorage.removeItem(IMPORTED_FLAG_KEY);
+    } catch (error) { return; }
+    selectTab('settings', false);
+    els.importButton.focus();
+    announce('Progresso importado.');
   }
 
   /* ---------- Upgrade cards ---------- */
@@ -698,13 +972,86 @@
       announce('Estrelas insuficientes. Faltam ' + starsLabel(cost - state.stars, true) + ' para comprar ' + upgrade.name + '.');
       return;
     }
+    const unitsBefore = getEffects().startingUnits;
     state.stars -= cost;
     state.prestigeUpgrades[id] = level + 1;
     // New starting helpers also show up in the current season, so the purchase is never wasted.
-    if (upgrade.effectKey === 'startingHelpers') state.owned[PRESTIGE.startingHelperId] += upgrade.perLevel;
+    grantStartingUnits(unitsBefore);
     audio.playBuy();
     announce(upgrade.name + ' comprada. Nível ' + (level + 1) + ' de ' + upgrade.maxLevel + '. Agora: ' + upgrade.describe(level + 1) +
       ' Estrelas restantes: ' + formatNumber(state.stars, true) + '.');
+    renderAll();
+    saveState();
+  }
+
+  function buildFireworkCards() {
+    els.fireworkList.textContent = '';
+    FIREWORK_UPGRADES.forEach(function (upgrade) {
+      const item = createElement('li', 'upgrade-card star-card');
+      const head = createElement('div', 'upgrade-head');
+      const level = createElement('span', 'upgrade-level');
+      head.append(createElement('h3', 'upgrade-name', upgrade.name), level);
+      const effect = createElement('p', 'upgrade-effect');
+      const button = createElement('button', 'upgrade-buy');
+      button.type = 'button';
+      button.addEventListener('click', function () { buyFireworkUpgrade(upgrade); });
+      item.append(head, createElement('p', 'upgrade-desc', upgrade.description), effect, button);
+      els.fireworkList.appendChild(item);
+      fireworkCards[upgrade.id] = { item: item, level: level, effect: effect, button: button, key: '' };
+    });
+  }
+
+  function updateFireworkCards() {
+    let anyAffordable = false;
+    FIREWORK_UPGRADES.forEach(function (upgrade) {
+      const card = fireworkCards[upgrade.id];
+      const level = state.fireworkUpgrades[upgrade.id] || 0;
+      const maxed = level >= upgrade.maxLevel;
+      const cost = maxed ? 0 : TF.getFireworkUpgradeCost(upgrade, level);
+      const affordable = !maxed && state.fireworks >= cost;
+      if (affordable) anyAffordable = true;
+      const key = level + '|' + affordable;
+      if (card.key === key) return;
+      card.key = key;
+      card.level.textContent = 'Nível ' + level + ' de ' + upgrade.maxLevel;
+      card.effect.textContent = 'Agora: ' + upgrade.describe(level) +
+        (maxed ? ' Nível máximo alcançado.' : ' Próximo nível: ' + upgrade.describe(level + 1));
+      card.item.classList.toggle('is-affordable', affordable);
+      card.item.classList.toggle('is-maxed', maxed);
+      card.button.setAttribute('aria-disabled', affordable ? 'false' : 'true');
+      if (maxed) {
+        card.button.textContent = 'Nível máximo';
+        card.button.setAttribute('aria-label', upgrade.name + ', nível máximo alcançado');
+      } else {
+        setBuyButton(card.button, upgrade.name, 0, cost, affordable, fireworksText);
+      }
+    });
+    return anyAffordable;
+  }
+
+  function buyFireworkUpgrade(upgrade) {
+    const level = state.fireworkUpgrades[upgrade.id] || 0;
+    if (level >= upgrade.maxLevel) {
+      announce(upgrade.name + ' já está no nível máximo.');
+      return;
+    }
+    const cost = TF.getFireworkUpgradeCost(upgrade, level);
+    if (state.fireworks < cost) {
+      announce('Fogos insuficientes. Faltam ' + fireworksText(cost - state.fireworks, true) + ' para comprar ' + upgrade.name + '.');
+      return;
+    }
+    state.fireworks -= cost;
+    state.fireworkUpgrades[upgrade.id] = level + 1;
+    if (upgrade.id === 'family-tradition') {
+      const unitsBefore = getEffects().startingUnits;
+      PRESTIGE_UPGRADES.forEach(function (item) {
+        state.prestigeUpgrades[item.id] = Math.max(level + 1, state.prestigeUpgrades[item.id]);
+      });
+      grantStartingUnits(unitsBefore);
+    }
+    audio.playBuy();
+    announce(upgrade.name + ' comprada. Nível ' + (level + 1) + ' de ' + upgrade.maxLevel + '. Agora: ' + upgrade.describe(level + 1) +
+      ' Fogos restantes: ' + formatNumber(state.fireworks, true) + '.');
     renderAll();
     saveState();
   }
@@ -858,6 +1205,10 @@
     if (sleighActive || document.hidden) return;
     sleighActive = true;
     sleighRemaining = SLEIGH_DURATION;
+    if (state.sleighAutoClaim) {
+      claimSleighEvent();
+      return;
+    }
     audio.playSleighAlert();
     announce('Trenó de Passagem disponível! Toque no botão para resgatar a recompensa.');
   }
@@ -877,6 +1228,158 @@
     if (sleighNextIn <= 0) startSleighEvent();
   }
 
+  /* ---------- Rewarded ads (app only) ---------- */
+
+  let offlineBonus = null;
+  let sleighBonus = null;
+  let chestDouble = null;
+
+  // A bonus is void if the workshop was restarted after it was offered.
+  function makeBonus(gifts, toys) {
+    return { gifts: gifts, toys: toys, total: state.total, christmases: state.christmases };
+  }
+
+  function isBonusValid(bonus) {
+    return Boolean(bonus) && state.total >= bonus.total && state.christmases === bonus.christmases;
+  }
+
+  function renderAdButtons() {
+    const ready = Boolean(TF.ads && TF.ads.isReady());
+    document.getElementById('offline-ad-button').hidden = !(ready && isBonusValid(offlineBonus));
+    document.getElementById('sleigh-ad-button').hidden = !(ready && isBonusValid(sleighBonus));
+    document.getElementById('daily-ad-button').hidden = !(ready && state.dailyRewardPending && state.dailyReward !== null);
+    document.getElementById('boost-ad-button').hidden = !(ready && isBoostAvailable());
+    document.getElementById('ad-privacy-button').hidden = !(TF.ads && TF.ads.needsPrivacyButton());
+    renderChestDouble();
+  }
+
+  function renderChestDouble() {
+    const button = els.chestDoubleButton;
+    if (!button) return;
+    const visible = Boolean(chestDouble) && Boolean(TF.ads && TF.ads.isSupported());
+    button.hidden = !visible;
+    if (!visible) return;
+    const ready = TF.ads.isReady();
+    button.disabled = !ready;
+    button.textContent = ready ? 'Assistir a um anúncio e dobrar a recompensa' : 'Dobrar recompensa (anúncio indisponível)';
+  }
+
+  function chestSummary(count, totals, doubled) {
+    return count + ' presentes-surpresa abertos' + (doubled ? ' e dobrados' : '') + ': +' + formatNumber(totals.gifts) +
+      ' presentes, +' + formatNumber(totals.click * 100) + '% clique, +' + formatNumber(totals.auto * 100) +
+      '% produção automática, +' + formatNumber(totals.stars) + ' Estrelas.';
+  }
+
+  function doubleChestReward() {
+    const pendingDouble = chestDouble;
+    if (!pendingDouble || !TF.ads || !TF.ads.isReady()) return;
+    els.chestCloseButton.focus();
+    TF.ads.show(function () {
+      if (chestDouble !== pendingDouble) return;
+      chestDouble = null;
+      const totals = pendingDouble.totals;
+      state.gifts += totals.gifts;
+      state.seasonClickBonus += totals.click;
+      state.seasonAutoBonus += totals.auto;
+      state.stars += totals.stars;
+      state.starsEarned += totals.stars;
+      checkAchievements(false);
+      audio.playChestOpen(pendingDouble.rare);
+      const text = pendingDouble.count === 1
+        ? 'Recompensa dobrada! ' + rewardText(Object.assign({}, pendingDouble.reward, { amount: pendingDouble.reward.amount * 2 }))
+        : 'Recompensa dobrada! ' + chestSummary(pendingDouble.count, {
+          gifts: totals.gifts * 2, click: totals.click * 2, auto: totals.auto * 2, stars: totals.stars * 2
+        }, true);
+      els.chestRewardText.textContent = text;
+      renderChestDouble();
+      announce(text);
+      renderAll();
+      saveState();
+    });
+  }
+
+  function isBoostAvailable() {
+    return adBoostRemaining <= 0 && Date.now() >= state.adBoostReadyAt;
+  }
+
+  function renderBoost() {
+    const active = adBoostRemaining > 0;
+    if (els.boostStatus.hidden === active) els.boostStatus.hidden = !active;
+    els.boostStatus.classList.toggle('is-active', active);
+    if (active) setText(els.boostStatus, 'boost', 'Impulso ativo: produção e cliques em ' + AD_BOOST_MULTIPLIER + ' vezes, faltam ' + Math.max(0, Math.ceil(adBoostRemaining)) + ' segundos');
+  }
+
+  function updateBoost(seconds) {
+    if (!document.hidden && adBoostRemaining > 0) {
+      adBoostRemaining -= seconds;
+      if (adBoostRemaining <= 0) {
+        adBoostRemaining = 0;
+        announce('O Impulso de ' + AD_BOOST_MULTIPLIER + ' vezes terminou. A produção voltou ao normal.');
+      }
+    }
+    const available = isBoostAvailable();
+    if (available === adBoostWasAvailable) return;
+    adBoostWasAvailable = available;
+    renderAdButtons();
+    if (available && TF.ads && TF.ads.isReady()) announce('Impulso de ' + AD_BOOST_MULTIPLIER + ' vezes disponível na aba Jogo.');
+  }
+
+  function grantBonus(bonus) {
+    if (!isBonusValid(bonus)) return;
+    if (bonus.gifts > 0) addGifts(bonus.gifts);
+    state.toys += bonus.toys;
+    state.totalToys += bonus.toys;
+    announce('Bônus recebido: ' + giftsText(bonus.gifts, true) +
+      (bonus.toys >= 1 ? ' e ' + formatNumber(bonus.toys, true) + ' brinquedos prontos.' : '.'));
+    renderAll();
+    saveState();
+  }
+
+  function initAds() {
+    if (!TF.ads) return;
+    document.getElementById('offline-ad-button').addEventListener('click', function () {
+      const bonus = offlineBonus;
+      TF.ads.show(function () { offlineBonus = null; grantBonus(bonus); renderAdButtons(); });
+      if (els.offlineDialog.open) els.offlineCollect.focus();
+    });
+    document.getElementById('sleigh-ad-button').addEventListener('click', function () {
+      const bonus = sleighBonus;
+      const panel = this.closest('[role="tabpanel"]') || this.parentElement;
+      panel.setAttribute('tabindex', '-1');
+      panel.focus({ preventScroll: true });
+      TF.ads.show(function () { sleighBonus = null; grantBonus(bonus); renderAdButtons(); });
+    });
+    document.getElementById('daily-ad-button').addEventListener('click', function () {
+      if (!state.dailyRewardPending || !state.dailyReward) return;
+      const reward = state.dailyReward;
+      if (els.dailyRewardDialog.open) els.dailyRewardClaim.focus();
+      TF.ads.show(function () {
+        // Void if the reward was already collected or replaced while the ad played.
+        if (!state.dailyRewardPending || state.dailyReward !== reward) return;
+        claimDailyReward(2);
+      });
+    });
+    document.getElementById('boost-ad-button').addEventListener('click', function () {
+      if (!isBoostAvailable()) return;
+      const panel = this.closest('[role="tabpanel"]') || this.parentElement;
+      panel.setAttribute('tabindex', '-1');
+      panel.focus({ preventScroll: true });
+      TF.ads.show(function () {
+        if (!isBoostAvailable()) return;
+        adBoostRemaining = AD_BOOST_DURATION;
+        state.adBoostReadyAt = Date.now() + AD_BOOST_COOLDOWN_MS;
+        adBoostWasAvailable = false;
+        announce('Impulso de ' + AD_BOOST_MULTIPLIER + ' vezes ativado por ' + AD_BOOST_DURATION + ' segundos. O botão volta em 30 minutos.');
+        renderAdButtons();
+        renderAll();
+        saveState();
+      });
+    });
+    document.getElementById('ad-privacy-button').addEventListener('click', function () { TF.ads.showPrivacyOptions(); });
+    TF.ads.onChange(renderAdButtons);
+    renderAdButtons();
+  }
+
   function claimSleighEvent() {
     if (!sleighActive) return;
     const automaticReward = getRate() * 90;
@@ -888,6 +1391,8 @@
     scheduleSleigh();
     addGifts(reward);
     audio.playSleighClaim();
+    sleighBonus = makeBonus(reward, 0);
+    renderAdButtons();
     announce('Trenó de Passagem resgatado! Você ganhou ' + giftsText(reward, true) + '.');
     renderAll();
     saveState();
@@ -949,9 +1454,12 @@
     }
   }
 
-  function claimDailyReward() {
+  // factor 2 is the rewarded-ad version: every amount in the daily reward is doubled.
+  function claimDailyReward(factor) {
     if (!state.dailyRewardPending || !state.dailyReward) return;
-    const reward = state.dailyReward;
+    const base = state.dailyReward;
+    const doubled = factor === 2;
+    const reward = doubled ? Object.assign({}, base, { amount: base.amount * 2 }) : base;
     applyChestReward(reward);
     state.dailyRewardPending = false;
     state.dailyReward = null;
@@ -959,7 +1467,8 @@
     else els.dailyRewardDialog.removeAttribute('open');
     audio.playChestOpen(reward.rare);
     checkAchievements(false);
-    announce('Recompensa diária reivindicada: ' + rewardText(reward));
+    announce((doubled ? 'Recompensa diária dobrada! ' : 'Recompensa diária reivindicada: ') + rewardText(reward));
+    renderAdButtons();
     renderAll();
     saveState();
     els.wrapButton.focus();
@@ -984,7 +1493,7 @@
   }
 
   function rewardText(reward) {
-    if (reward.type === 'star') return 'Estrela de Natal rara! +1 Estrela de Natal.';
+    if (reward.type === 'star') return reward.amount > 1 ? 'Estrela de Natal rara! +' + formatNumber(reward.amount) + ' Estrelas de Natal.' : 'Estrela de Natal rara! +1 Estrela de Natal.';
     if (reward.type === 'gifts') return 'Pacote de Presentes: +' + formatNumber(reward.amount) + ' presentes.';
     if (reward.type === 'click') return 'Bônus de Clique da Temporada: +' + formatNumber(reward.amount * 100) + '% por clique.';
     return 'Bônus de Produção da Temporada: +' + formatNumber(reward.amount * 100) + '% na produção automática.';
@@ -1011,6 +1520,8 @@
     els.chestOpenButton.hidden = false;
     els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = true;
+    chestDouble = null;
+    renderChestDouble();
     if (typeof els.chestDialog.showModal === 'function') els.chestDialog.showModal();
     else els.chestDialog.setAttribute('open', '');
     els.chestOpenButton.focus();
@@ -1029,6 +1540,17 @@
       state.stars += 1;
       state.starsEarned += 1;
     }
+    chestDouble = {
+      count: 1,
+      reward: reward,
+      rare: reward.rare,
+      totals: {
+        gifts: reward.type === 'gifts' ? reward.amount : 0,
+        click: reward.type === 'click' ? reward.amount : 0,
+        auto: reward.type === 'auto' ? reward.amount : 0,
+        stars: reward.type === 'star' ? 1 : 0
+      }
+    };
     checkAchievements(false);
     audio.playChestOpen(reward.rare);
     els.chestRewardText.textContent = rewardText(reward);
@@ -1037,6 +1559,7 @@
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = false;
+    renderChestDouble();
     els.chestRewardText.focus();
     announce(rewardText(reward));
     renderAll();
@@ -1066,15 +1589,15 @@
     state.starsEarned += totals.stars;
     checkAchievements(false);
     audio.playChestOpen(hasRare);
-    const summary = count + ' presentes-surpresa abertos: +' + formatNumber(totals.gifts) +
-      ' presentes, +' + formatNumber(totals.click * 100) + '% clique, +' + formatNumber(totals.auto * 100) +
-      '% produção automática, +' + formatNumber(totals.stars) + ' Estrelas.';
+    const summary = chestSummary(count, totals, false);
+    chestDouble = { count: count, reward: null, rare: hasRare, totals: totals };
     els.chestRewardText.textContent = summary;
     els.chestRewardText.classList.toggle('is-rare', hasRare);
     els.chestRewardText.hidden = false;
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = true;
     els.chestCloseButton.hidden = false;
+    renderChestDouble();
     els.chestRewardText.focus();
     announce(summary);
     renderAll();
@@ -1082,6 +1605,8 @@
   }
 
   function onChestDialogClose() {
+    chestDouble = null;
+    renderChestDouble();
     renderChestAlert();
     if (state.pendingChests > 0) els.chestAlertButton.focus();
     else els.wrapButton.focus();
@@ -1168,7 +1693,9 @@
     els.starList.hidden = !shopUnlocked;
     const anyStarAffordable = shopUnlocked ? updateStarCards() : false;
     const christmasAlert = info.available || anyStarAffordable;
-    const newYearAlert = newYearVisible && newYearInfo.available;
+    els.fireworkShop.hidden = !newYearVisible;
+    const anyFireworkAffordable = newYearVisible ? updateFireworkCards() : false;
+    const newYearAlert = newYearVisible && (newYearInfo.available || anyFireworkAffordable);
     setSubTabAlert(els.starsSubTabChristmas, els.starsSubBadgeChristmas, christmasAlert);
     setSubTabAlert(els.starsSubTabNewYear, els.starsSubBadgeNewYear, newYearAlert);
     els.starsBadge.hidden = !(christmasAlert || newYearAlert);
@@ -1198,6 +1725,7 @@
     renderToyProduction();
     renderChestAlert();
     renderSnowstorm();
+    renderBoost();
     renderCombo();
     renderSleighEvent();
     renderGameAlerts();
@@ -1211,6 +1739,7 @@
     UPGRADES.forEach(function (upgrade) { cards[upgrade.id].key = ''; });
     TOY_UPGRADES.forEach(function (upgrade) { toyCards[upgrade.id].key = ''; });
     PRESTIGE_UPGRADES.forEach(function (upgrade) { starCards[upgrade.id].key = ''; });
+    FIREWORK_UPGRADES.forEach(function (upgrade) { fireworkCards[upgrade.id].key = ''; });
     ACHIEVEMENTS.forEach(function (achievement) { achievementCards[achievement.id].key = ''; });
   }
 
@@ -1253,9 +1782,36 @@
   }
 
   function refreshHoldInterval() {
+    if (state.autoWrapEnabled && autoWrapInterval !== null) syncAutoWrap();
     if (!activeHoldSource) return;
     if (holdInterval !== null) clearInterval(holdInterval);
     holdInterval = setInterval(wrapGift, getHoldIntervalMs());
+  }
+
+  function isDialogOpen() {
+    return document.querySelector('dialog[open]') !== null;
+  }
+
+  function getAutoWrapIntervalMs() {
+    if (state.autoWrapRate >= AUTO_WRAP_MAX_RATE) return getHoldIntervalMs();
+    return Math.round(1000 / state.autoWrapRate);
+  }
+
+  function autoWrapTick() {
+    if (!state.autoWrapEnabled || document.hidden || isDialogOpen() || activeHoldSource) return;
+    wrapGift();
+  }
+
+  function stopAutoWrap() {
+    if (autoWrapInterval === null) return;
+    clearInterval(autoWrapInterval);
+    autoWrapInterval = null;
+  }
+
+  function syncAutoWrap() {
+    stopAutoWrap();
+    if (!state.autoWrapEnabled || document.hidden) return;
+    autoWrapInterval = setInterval(autoWrapTick, getAutoWrapIntervalMs());
   }
 
   function startHold(source, event) {
@@ -1268,6 +1824,7 @@
     suppressWrapClickUntil = performance.now() + 400;
     if (event) event.preventDefault();
     wrapGift();
+    if (holdInterval !== null) clearInterval(holdInterval);
     holdInterval = setInterval(wrapGift, getHoldIntervalMs());
     return true;
   }
@@ -1328,8 +1885,30 @@
 
   /* ---------- Christmas Eve (prestige) ---------- */
 
+  // Free units from Duendes Aprendizes. Adds only the difference from `before`, so bought units are kept.
+  function grantStartingUnits(before) {
+    const units = getEffects().startingUnits;
+    Object.keys(units).forEach(function (id) {
+      const extra = units[id] - (before[id] || 0);
+      if (extra <= 0) return;
+      state.owned[id] += extra;
+      state.unlocked[id] = true;
+    });
+  }
+
+  // Head start of a new season. Lines that the starting gifts can reach are shown right away.
+  function applyStartingBonus() {
+    const effects = getEffects();
+    grantStartingUnits({});
+    state.gifts = Math.max(effects.startingGifts, Math.floor(state.bestSeasonTotal * effects.startingGiftsShare));
+    UPGRADES.forEach(function (upgrade) {
+      if (upgrade.unlockAt <= state.gifts && state.gifts > 0) state.unlocked[upgrade.id] = true;
+    });
+  }
+
   // Wipes the season: gifts, workshop upgrades and milestones. Stars and star upgrades stay.
   function startNewSeason() {
+    state.bestSeasonTotal = Math.max(state.bestSeasonTotal, state.total);
     UPGRADES.forEach(function (upgrade) { state.owned[upgrade.id] = 0; state.unlocked[upgrade.id] = false; });
     TOY_UPGRADES.forEach(function (upgrade) { state.toyOwned[upgrade.id] = 0; toyUnlockAnnounced[upgrade.id] = false; });
     state.gifts = 0;
@@ -1339,8 +1918,7 @@
     state.chestMilestones = [];
     state.seasonClickBonus = 0;
     state.seasonAutoBonus = 0;
-    state.owned[PRESTIGE.startingHelperId] = getEffects().startingHelpers;
-    state.gifts = getEffects().startingGifts;
+    applyStartingBonus();
     resetViewCaches();
     checkProgress(true);
   }
@@ -1388,9 +1966,11 @@
   function performNewYear() {
     const info = getNewYearInfo();
     if (info.gain < 1) return;
+    const keep = TF.getNewYearKeep(state.stars, state.starsEarned, state.prestigeUpgrades, state.fireworkUpgrades);
     state.fireworks += info.gain;
     state.fireworksEarned += info.gain;
     state.newYears += 1;
+    state.bestSeasonTotal = Math.max(state.bestSeasonTotal, state.total);
     state.gifts = 0;
     state.total = 0;
     UPGRADES.forEach(function (upgrade) { state.owned[upgrade.id] = 0; state.unlocked[upgrade.id] = false; });
@@ -1402,18 +1982,19 @@
     TOY_UPGRADES.forEach(function (upgrade) { state.toyOwned[upgrade.id] = 0; toyUnlockAnnounced[upgrade.id] = false; });
     state.toys = 0;
     state.totalToys = 0;
-    state.stars = 0;
-    state.starsEarned = 0;
+    state.stars = keep.stars;
+    state.starsEarned = keep.starsEarned;
     state.christmases = 0;
-    PRESTIGE_UPGRADES.forEach(function (upgrade) { state.prestigeUpgrades[upgrade.id] = 0; });
+    state.prestigeUpgrades = keep.levels;
+    applyStartingBonus();
     resetViewCaches();
     checkProgress(true);
     audio.playPrestige();
     renderAll();
     saveState();
     announce('Véspera de Ano Novo celebrada. Você ganhou ' + fireworksText(info.gain, true) + ' e agora tem ' +
-      formatNumber(state.fireworks, true) + '. Seu multiplicador total é ' + formatNumber(getFireworkMultiplier(), true, 2) +
-      ' vezes. A jornada natalina recomeçou do zero.');
+      formatNumber(state.fireworks, true) + '. Seu multiplicador total é ' + formatNumber(getStarMultiplier() * getFireworkMultiplier(), true, 2) +
+      ' vezes. Você conservou ' + starsLabel(state.stars, true) + ' para gastar. A jornada natalina recomeçou do zero.');
   }
 
   function onPrestigeClick() {
@@ -1463,15 +2044,16 @@
     }
     const dialog = els.newYearDialog;
     if (typeof dialog.showModal !== 'function') {
-      if (window.confirm('Celebrar a Véspera de Ano Novo? Você ganhará ' + fireworksText(info.gain) + ', perderá suas Estrelas de Natal e a Loja de Estrelas, e reiniciará toda a jornada.')) performNewYear();
+      if (window.confirm('Celebrar a Véspera de Ano Novo? Você ganhará ' + fireworksText(info.gain) + ', conservará parte das Estrelas de Natal e da Loja de Estrelas, e reiniciará a jornada.')) performNewYear();
       return;
     }
+    const keep = TF.getNewYearKeep(state.stars, state.starsEarned, state.prestigeUpgrades, state.fireworkUpgrades);
     const multiplierNow = getStarMultiplier() * getFireworkMultiplier();
-    const multiplierAfter = TF.getFireworkBonus(state.fireworksEarned + info.gain);
-    els.newYearDialogGain.textContent = 'Você vai receber ' + fireworksText(info.gain, true) + '. Hoje seu multiplicador total de produção, com Estrelas e Fogos, é ' +
-      formatNumber(multiplierNow, true, 2) + ' vezes. Depois da Véspera ele passa a ser ' + formatNumber(multiplierAfter, true, 2) +
-      ' vezes, só dos Fogos, porque as Estrelas de Natal e a Loja de Estrelas serão perdidas.' +
-      (multiplierAfter < multiplierNow ? ' Atenção: isso reduz a sua produção neste momento.' : '');
+    const multiplierAfter = TF.getStarBonus(keep.starsEarned) * TF.getFireworkBonus(state.fireworksEarned + info.gain, state.fireworkUpgrades);
+    els.newYearDialogGain.textContent = 'Você vai receber ' + fireworksText(info.gain, true) + '. Seu multiplicador de Estrelas e Fogos passa de ' +
+      formatNumber(multiplierNow, true, 2) + ' para ' + formatNumber(multiplierAfter, true, 2) + ' vezes. Você conserva ' + keep.percent +
+      ' por cento das Estrelas e dos níveis da Loja de Estrelas, com arredondamento; o saldo será de ' + starsLabel(keep.stars, true) + '.' +
+      (multiplierAfter < multiplierNow ? ' Atenção: o multiplicador vai diminuir.' : '');
     dialog.returnValue = '';
     dialog.showModal();
     els.newYearDialogTitle.focus();
@@ -1499,6 +2081,8 @@
       if (typeof els.offlineDialog.showModal === 'function') els.offlineDialog.showModal();
       else els.offlineDialog.setAttribute('open', '');
     }
+    offlineBonus = makeBonus(earned, toyEarned);
+    renderAdButtons();
     els.offlineTitle.focus();
   }
 
@@ -1578,6 +2162,73 @@
     els.wrapButton.focus();
   }
 
+  function renderSleighAutoClaim() {
+    els.sleighAutoButton.setAttribute('aria-pressed', state.sleighAutoClaim ? 'true' : 'false');
+    els.sleighAutoState.textContent = state.sleighAutoClaim ? 'Ligado' : 'Desligado';
+  }
+
+  function toggleSleighAutoClaim() {
+    state.sleighAutoClaim = !state.sleighAutoClaim;
+    renderSleighAutoClaim();
+    audio.playToggle(state.sleighAutoClaim);
+    announce(state.sleighAutoClaim ? 'Resgate automático do Trenó ligado.' : 'Resgate automático do Trenó desligado.');
+    if (state.sleighAutoClaim && sleighActive) claimSleighEvent();
+    saveState();
+  }
+
+  function renderAutoWrap() {
+    els.autoWrapButton.setAttribute('aria-pressed', state.autoWrapEnabled ? 'true' : 'false');
+    els.autoWrapState.textContent = state.autoWrapEnabled ? 'Ligado' : 'Desligado';
+    els.autoWrapRateButtons.forEach(function (button) {
+      button.setAttribute('aria-pressed', Number(button.dataset.autoWrapRate) === state.autoWrapRate ? 'true' : 'false');
+    });
+  }
+
+  function toggleAutoWrap() {
+    state.autoWrapEnabled = !state.autoWrapEnabled;
+    renderAutoWrap();
+    syncAutoWrap();
+    audio.playToggle(state.autoWrapEnabled);
+    announce(state.autoWrapEnabled
+      ? 'Embrulho automático ligado a ' + state.autoWrapRate + ' embrulhos por segundo.'
+      : 'Embrulho automático desligado.');
+    saveState();
+  }
+
+  function changeAutoWrapRate(rate) {
+    if (AUTO_WRAP_RATES.indexOf(rate) === -1 || state.autoWrapRate === rate) return;
+    state.autoWrapRate = rate;
+    audio.playTab();
+    renderAutoWrap();
+    syncAutoWrap();
+    announce('Velocidade do embrulho automático: ' + rate + ' embrulhos por segundo.');
+    saveState();
+  }
+
+  function renderTheme() {
+    theme.apply(state.theme);
+    els.themeButtons.forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.themeOption === state.theme ? 'true' : 'false');
+    });
+  }
+
+  function syncThemeWithSystem() {
+    if (!state.themeAuto) return;
+    state.theme = theme.getSystemTheme();
+    renderTheme();
+  }
+
+  function changeTheme(id) {
+    if (!theme.isValidTheme(id)) return;
+    if (state.theme === id && !state.themeAuto) return;
+    state.theme = id;
+    state.themeAuto = false;
+    renderTheme();
+    audio.playTab();
+    announce('Aparência: ' + theme.THEMES[id].label.replace(' (padrão)', '') + '.');
+    saveState();
+  }
+
   function renderMute() {
     els.muteButton.textContent = state.muted ? 'Mudo: sim' : 'Mudo: não';
   }
@@ -1621,17 +2272,24 @@
   }
 
   function resetProgress() {
-    const keep = { muted: state.muted, volume: state.volume, fontStep: state.fontStep };
+    const keep = { muted: state.muted, volume: state.volume, fontStep: state.fontStep, sleighAutoClaim: state.sleighAutoClaim, autoWrapEnabled: state.autoWrapEnabled, autoWrapRate: state.autoWrapRate, theme: state.theme, themeAuto: state.themeAuto, adBoostReadyAt: state.adBoostReadyAt };
     try {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(LEGACY_BACKUP_KEY);
       localStorage.removeItem(UNREADABLE_BACKUP_KEY);
+      localStorage.removeItem(IMPORT_BACKUP_KEY);
     } catch (error) { /* ignore */ }
     state = createDefaultState();
     toyUnlockAnnounced = {};
     state.muted = keep.muted;
     state.volume = keep.volume;
     state.fontStep = keep.fontStep;
+    state.sleighAutoClaim = keep.sleighAutoClaim;
+    state.autoWrapEnabled = keep.autoWrapEnabled;
+    state.autoWrapRate = keep.autoWrapRate;
+    state.theme = keep.theme;
+    state.themeAuto = keep.themeAuto;
+    state.adBoostReadyAt = keep.adBoostReadyAt;
     state.welcomeSeen = true;
     state.lastDailyDate = getLocalDateKey();
     resetViewCaches();
@@ -1793,10 +2451,17 @@
       statsChestsOpened: byId('stats-chests-opened'),
       milestoneText: byId('milestone-text'), milestoneFill: byId('milestone-fill'),
       fontLabel: byId('font-scale-label'), fontDown: byId('font-down-button'), fontUp: byId('font-up-button'),
+      sleighAutoButton: byId('sleigh-auto-button'), sleighAutoState: byId('sleigh-auto-state'),
+      autoWrapButton: byId('auto-wrap-button'), autoWrapState: byId('auto-wrap-state'),
+      autoWrapRateButtons: Array.from(document.querySelectorAll('[data-auto-wrap-rate]')),
+      themeButtons: Array.from(document.querySelectorAll('[data-theme-option]')),
       muteButton: byId('mute-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
       volumeUp: byId('volume-up-button'), statusButton: byId('status-button'),
       resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
       resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
+      exportButton: byId('export-button'), importButton: byId('import-button'), importFile: byId('import-file'),
+      importError: byId('import-error'), importDialog: byId('import-dialog'),
+      importDialogTitle: byId('import-dialog-title'), importYes: byId('import-confirm-button'), importNo: byId('import-cancel-button'),
       tabs: Array.from(document.querySelectorAll('.tab-bar [role="tab"]')),
       tabBar: document.querySelector('.tab-bar'),
       upgradeTab: byId('tab-upgrades'), upgradesBalance: byId('upgrades-balance'), upgradeBadge: byId('upgrade-badge'),
@@ -1814,7 +2479,7 @@
       fireworksBalance: byId('fireworks-balance'), fireworkBonus: byId('firework-bonus'), newYearCount: byId('new-year-count'),
       prestigeGoalText: byId('prestige-goal-text'), prestigeGainText: byId('prestige-gain-text'),
       prestigeNextText: byId('prestige-next-text'), prestigeFill: byId('prestige-fill'),
-      prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), starShopLocked: byId('star-shop-locked'),
+      prestigeButton: byId('prestige-button'), starList: byId('star-upgrade-list'), fireworkList: byId('firework-upgrade-list'), fireworkShop: byId('firework-shop'), starShopLocked: byId('star-shop-locked'),
       prestigeDialog: byId('prestige-dialog'), prestigeDialogTitle: byId('prestige-dialog-title'), prestigeDialogGain: byId('prestige-dialog-gain'),
       prestigeCancel: byId('prestige-cancel-button'), prestigeConfirm: byId('prestige-confirm-button'),
       newYearCard: byId('new-year-card'), newYearGoalText: byId('new-year-goal-text'), newYearGainText: byId('new-year-gain-text'),
@@ -1827,11 +2492,11 @@
       offlineDialog: byId('offline-dialog'), offlineTitle: byId('offline-title'), offlineText: byId('offline-text'), offlineCollect: byId('offline-collect-button'),
       dailyRewardDialog: byId('daily-reward-dialog'), dailyRewardTitle: byId('daily-reward-title'), dailyRewardText: byId('daily-reward-text'), dailyRewardClaim: byId('daily-reward-claim-button'),
       welcomeDialog: byId('welcome-dialog'), welcomeTitle: byId('welcome-title'), welcomeFontDown: byId('welcome-font-down-button'), welcomeFontLabel: byId('welcome-font-scale-label'), welcomeFontUp: byId('welcome-font-up-button'), welcomeStart: byId('welcome-start-button'),
-      snowstormStatus: byId('snowstorm-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
+      snowstormStatus: byId('snowstorm-status'), boostStatus: byId('boost-status'), comboStatus: byId('combo-status'), sleighEventButton: byId('sleigh-event-button'),
       chestAlertButton: byId('chest-alert-button'), chestDialog: byId('chest-dialog'),
       chestDialogTitle: byId('chest-dialog-title'), chestDialogDesc: byId('chest-dialog-desc'),
       chestRewardText: byId('chest-reward-text'), chestOpenButton: byId('chest-open-button'),
-      chestOpenAllButton: byId('chest-open-all-button'), chestCloseButton: byId('chest-close-button'),
+      chestOpenAllButton: byId('chest-open-all-button'), chestCloseButton: byId('chest-close-button'), chestDoubleButton: byId('chest-double-button'),
       gameTab: byId('tab-game'), gameBadge: byId('game-badge'), gameBadgeSr: byId('game-badge-sr'), starsBadgeSr: byId('stars-badge-sr'),
       dailyAlertButton: byId('daily-alert-button'), prestigeDialogChests: byId('prestige-dialog-chests')
     });
@@ -1887,6 +2552,7 @@
     els.chestAlertButton.addEventListener('click', openChestDialog);
     els.chestOpenButton.addEventListener('click', revealChestReward);
     els.chestOpenAllButton.addEventListener('click', openAllChests);
+    els.chestDoubleButton.addEventListener('click', doubleChestReward);
     els.chestCloseButton.addEventListener('click', function () { els.chestDialog.close('continue'); });
     els.chestDialog.addEventListener('close', onChestDialogClose);
     els.offlineCollect.addEventListener('click', closeOfflineNotice);
@@ -1898,7 +2564,7 @@
       if (activeTab === 'game') els.wrapButton.focus();
       else focusPanelStart(document.getElementById('panel-' + activeTab));
     });
-    els.dailyRewardClaim.addEventListener('click', claimDailyReward);
+    els.dailyRewardClaim.addEventListener('click', function () { claimDailyReward(1); });
     els.dailyRewardDialog.addEventListener('close', function () {
       if (!state.dailyRewardPending) return;
       dailyDismissed = true;
@@ -1922,6 +2588,20 @@
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });
     els.muteButton.addEventListener('click', toggleMute);
+    els.sleighAutoButton.addEventListener('click', toggleSleighAutoClaim);
+    els.autoWrapButton.addEventListener('click', toggleAutoWrap);
+    els.autoWrapRateButtons.forEach(function (button) {
+      button.addEventListener('click', function () { changeAutoWrapRate(Number(button.dataset.autoWrapRate)); });
+    });
+    els.themeButtons.forEach(function (button) {
+      button.addEventListener('click', function () { changeTheme(button.dataset.themeOption); });
+    });
+    const contrastQuery = theme.getContrastQuery();
+    if (contrastQuery) {
+      const onContrastChange = function () { syncThemeWithSystem(); saveState(); };
+      if (typeof contrastQuery.addEventListener === 'function') contrastQuery.addEventListener('change', onContrastChange);
+      else if (typeof contrastQuery.addListener === 'function') contrastQuery.addListener(onContrastChange);
+    }
     els.volumeDown.addEventListener('click', function () { changeVolume(-25); });
     els.volumeUp.addEventListener('click', function () { changeVolume(25); });
     els.buyModeButtons.forEach(function (button) {
@@ -1931,8 +2611,20 @@
     els.resetButton.addEventListener('click', function () { els.resetConfirm.hidden = false; els.resetNo.focus(); });
     els.resetNo.addEventListener('click', function () { els.resetConfirm.hidden = true; els.resetButton.focus(); });
     els.resetYes.addEventListener('click', resetProgress);
+    els.exportButton.addEventListener('click', exportProgress);
+    els.importButton.addEventListener('click', chooseImportFile);
+    els.importFile.addEventListener('change', onImportFileChange);
+    document.getElementById('import-paste-button').addEventListener('click', openImportPasteDialog);
+    document.getElementById('import-paste-continue-button').addEventListener('click', submitImportPaste);
+    document.getElementById('import-paste-cancel-button').addEventListener('click', closeImportPasteDialog);
+    document.getElementById('export-code-copy-button').addEventListener('click', copyExportCode);
+    document.getElementById('export-code-close-button').addEventListener('click', closeExportCodeDialog);
+    els.importYes.addEventListener('click', confirmImport);
+    els.importNo.addEventListener('click', closeImportDialog);
+    els.importDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeImportDialog(); });
 
     document.addEventListener('keydown', function (event) {
+      if (window.TabGuard.isPaused()) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (els.prestigeDialog.open || els.newYearDialog.open) return;
       const tag = event.target.tagName;
@@ -1956,11 +2648,14 @@
       if (event.key === 'Enter' || event.key === ' ') stopHold(event.key);
     });
     document.addEventListener('visibilitychange', function () {
+      if (window.TabGuard.isPaused()) return;
       if (document.hidden) {
         stopHold();
+        stopAutoWrap();
         saveState();
         return;
       }
+      syncAutoWrap();
       const now = performance.now();
       const nowWall = Date.now();
       const awaySeconds = Math.max((now - lastTick) / 1000, (nowWall - lastTickWall) / 1000);
@@ -1991,9 +2686,11 @@
   }
 
   function init() {
+    setTimeout(initAds, 0);
     cacheElements();
     observeTabBar();
     loadState();
+    syncThemeWithSystem();
     scheduleSnowstorm();
     scheduleSleigh();
     audio.setMuted(state.muted);
@@ -2001,12 +2698,15 @@
     buildUpgradeCards();
     buildToyUpgradeCards();
     buildStarCards();
+    buildFireworkCards();
     buildAchievementCards();
     checkProgress(true);
     checkNewYearAvailability(true);
     checkAchievements(true);
     applyFont();
     renderMute();
+    renderSleighAutoClaim();
+    renderAutoWrap();
     renderVolume();
     els.bonusPerStar.textContent = Math.round(PRESTIGE.bonusPerStar * 100) + '%';
 
@@ -2024,10 +2724,14 @@
 
     renderAll();
     bindEvents();
+    syncAutoWrap();
+    focusAfterTakeover();
+    focusAfterImport();
     if (!state.welcomeSeen) openWelcomeDialog();
     lastTick = performance.now();
     lastTickWall = Date.now();
-    setInterval(function () {
+    tickInterval = setInterval(function () {
+      if (!window.TabGuard.check()) return;
       const now = performance.now();
       const nowWall = Date.now();
       const seconds = Math.max((now - lastTick) / 1000, (nowWall - lastTickWall) / 1000);
@@ -2035,6 +2739,7 @@
       lastTickWall = nowWall;
       if (!document.hidden) state.playTimeSeconds += seconds;
       updateSnowstorm(seconds);
+      updateBoost(seconds);
       updateCombo(seconds);
       updateSleighEvent(seconds);
       if (seconds > OFFLINE_TICK_THRESHOLD_SECONDS) {
@@ -2055,8 +2760,43 @@
       }
       renderAll();
     }, 100);
-    setInterval(saveState, 5000);
+    saveInterval = setInterval(saveState, 5000);
   }
 
-  init();
+  /* ---------- Single active tab ---------- */
+
+  let tickInterval = null;
+  let saveInterval = null;
+
+  function pauseForOtherTab() {
+    clearInterval(tickInterval);
+    clearInterval(saveInterval);
+    clearTimeout(announceTimer);
+    stopHold();
+    stopAutoWrap();
+    const dialog = document.getElementById('tab-paused-dialog');
+    const show = function () {
+      if (!dialog.open) dialog.showModal();
+      document.getElementById('tab-paused-title').focus();
+    };
+    // Escape must not dismiss this notice.
+    dialog.addEventListener('cancel', function (event) { event.preventDefault(); });
+    dialog.addEventListener('close', show);
+    document.getElementById('tab-paused-resume').addEventListener('click', function () {
+      try { sessionStorage.setItem('toy-factory-takeover', '1'); } catch (error) { /* ignore */ }
+      window.location.reload();
+    });
+    show();
+  }
+
+  // After "Continuar aqui" reloads the page, focus goes to the main button instead of the top.
+  function focusAfterTakeover() {
+    try {
+      if (!sessionStorage.getItem('toy-factory-takeover')) return;
+      sessionStorage.removeItem('toy-factory-takeover');
+    } catch (error) { return; }
+    els.wrapButton.focus();
+  }
+
+  window.TabGuard.claim({ flush: saveState, pause: pauseForOtherTab }, init);
 })();

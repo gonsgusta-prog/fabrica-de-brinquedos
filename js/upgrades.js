@@ -25,13 +25,20 @@
     { id: 'christmas-spirit-touch', type: 'click', name: 'Toque do Espírito Natalino', description: 'Um toque cheio de magia deixa cada embrulho pronto para o Natal.', baseCost: 240000000000, costGrowth: 2.1, power: 7500000, unlockAt: 120000000000 },
     { id: 'elf-village', type: 'auto', name: 'Aldeia dos Duendes', description: 'Uma aldeia inteira trabalha em harmonia para embrulhar presentes.', baseCost: 300000000, costGrowth: 1.15, power: 44000, unlockAt: 150000000 },
     { id: 'express-reindeer', type: 'auto', name: 'Renas Mensageiras Expressas', description: 'Renas velozes levam materiais e trazem embrulhos sem parar.', baseCost: 4500000000, costGrowth: 1.15, power: 260000, unlockAt: 2200000000 },
-    { id: 'orbital-christmas-factory', type: 'auto', name: 'Fábrica Orbital de Natal', description: 'Uma estação no céu produz presentes para toda a Terra.', baseCost: 70000000000, costGrowth: 1.15, power: 1500000, unlockAt: 35000000000 }
+    { id: 'orbital-christmas-factory', type: 'auto', name: 'Fábrica Orbital de Natal', description: 'Uma estação no céu produz presentes para toda a Terra.', baseCost: 70000000000, costGrowth: 1.15, power: 1500000, unlockAt: 35000000000 },
+    { id: 'reindeer-bell-bow', type: 'click', name: 'Laço com Guizos das Renas', description: 'Os guizos tocam e o laço se fecha a cada clique.', baseCost: 3200000000000, costGrowth: 2.15, power: 43000000, unlockAt: 1600000000000 },
+    { id: 'snow-crystal-seal', type: 'click', name: 'Selo de Cristal de Neve', description: 'Um floco de neve único sela cada presente.', baseCost: 43000000000000, costGrowth: 2.2, power: 250000000, unlockAt: 21500000000000 },
+    { id: 'bethlehem-star-wand', type: 'click', name: 'Varinha da Estrela de Belém', description: 'Um aceno de luz embrulha montes de presentes de uma vez.', baseCost: 580000000000000, costGrowth: 2.25, power: 1450000000, unlockAt: 290000000000000 },
+    { id: 'gingerbread-city', type: 'auto', name: 'Cidade de Biscoito de Gengibre', description: 'Confeiteiros e duendes embrulham em todas as casinhas.', baseCost: 1100000000000, costGrowth: 1.15, power: 8700000, unlockAt: 550000000000 },
+    { id: 'aurora-express-train', type: 'auto', name: 'Expresso da Aurora', description: 'Um trem de luz recolhe presentes prontos sem parar.', baseCost: 17000000000000, costGrowth: 1.15, power: 50000000, unlockAt: 8500000000000 },
+    { id: 'christmas-planet', type: 'auto', name: 'Planeta do Natal', description: 'Um mundo inteiro dedicado a embrulhar, dia e noite.', baseCost: 270000000000000, costGrowth: 1.15, power: 290000000, unlockAt: 135000000000000 }
   ];
 
   TF.MILESTONES = [
     100, 500, 1000, 5000, 25000, 100000, 500000, 1000000,
     5000000, 25000000, 100000000, 500000000, 1000000000, 10000000000, 100000000000, 1000000000000,
-    1e13, 1e14, 1e15
+    1e13, 1e14, 1e15,
+    1e16, 1e17, 1e18, 1e19, 1e20, 1e21
   ];
 
   // costMultiplier comes from permanent upgrades (for example 0.85 = 15% discount).

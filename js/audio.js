@@ -104,6 +104,15 @@
     playTone(680, start + 0.025, 0.07, { type: 'triangle', volume: 0.035, attack: 0.008 });
   }
 
+  function playToggle(isOn) {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    const notes = isOn ? [587.33, 880] : [880, 587.33];
+    notes.forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.07, 0.14, { type: 'triangle', volume: 0.06, attack: 0.01 });
+    });
+  }
+
   function playUnlock() {
     if (!ensureContext()) return;
     const start = audioContext.currentTime;
@@ -196,6 +205,7 @@
     playMilestone: playMilestone,
     playPrestige: playPrestige,
     playTab: playTab,
+    playToggle: playToggle,
     playUnlock: playUnlock,
     playCombo: playCombo,
     playSnowstormStart: playSnowstormStart,
