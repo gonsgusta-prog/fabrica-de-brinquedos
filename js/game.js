@@ -94,7 +94,7 @@
     ACHIEVEMENTS.forEach(function (achievement) { achievements[achievement.id] = false; achievementsSeen[achievement.id] = false; });
     return {
       gifts: 0, total: 0, owned: owned, unlocked: unlocked, toyOwned: toyOwned, toys: 0, totalToys: 0, milestoneIndex: 0,
-      muted: false, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
+      muted: false, musicOn: true, musicVolume: 30, volume: 100, fontStep: DEFAULT_FONT_STEP, savedAt: Date.now(), version: SAVE_VERSION,
       totalClicks: 0, chestsOpened: 0, lifetimeGifts: 0, playTimeSeconds: 0, bestRate: 0, bestSeasonTotal: 0,
       snowstormsSeen: 0, sleighsClaimed: 0, sleighAutoClaim: false, autoWrapEnabled: false, autoWrapRate: DEFAULT_AUTO_WRAP_RATE, theme: theme.DEFAULT_THEME, themeAuto: true, achievements: achievements, achievementsSeen: achievementsSeen,
       // Prestige data. These survive a new season.
@@ -398,6 +398,8 @@
       next.total = Math.max(safe(data.total, 0), next.gifts);
       next.milestoneIndex = Math.min(safeInt(data.milestoneIndex, 0), MILESTONES.length);
       next.muted = data.muted === true;
+      next.musicOn = data.musicOn !== false;
+      next.musicVolume = Math.min(100, safeInt(data.musicVolume, 30));
       next.volume = Math.min(100, safeInt(data.volume, 100));
       ACHIEVEMENTS.forEach(function (achievement) {
         next.achievements[achievement.id] = Boolean(data.achievements && data.achievements[achievement.id]);
@@ -940,7 +942,7 @@
     if (!newlyUnlocked.length) return;
     if (!silent) {
       announce('Conquistas desbloqueadas: ' + newlyUnlocked.map(function (achievement) { return achievement.name; }).join(', ') + '.');
-      audio.playUnlock();
+      audio.playAchievement();
     }
     renderAchievements();
   }
@@ -977,10 +979,11 @@
     state.prestigeUpgrades[id] = level + 1;
     // New starting helpers also show up in the current season, so the purchase is never wasted.
     grantStartingUnits(unitsBefore);
-    audio.playBuy();
+    audio.playBuy(true);
     announce(upgrade.name + ' comprada. Nível ' + (level + 1) + ' de ' + upgrade.maxLevel + '. Agora: ' + upgrade.describe(level + 1) +
       ' Estrelas restantes: ' + formatNumber(state.stars, true) + '.');
     renderAll();
+    TF.fx.bought(true);
     saveState();
   }
 
@@ -1049,10 +1052,11 @@
       });
       grantStartingUnits(unitsBefore);
     }
-    audio.playBuy();
+    audio.playBuy(true);
     announce(upgrade.name + ' comprada. Nível ' + (level + 1) + ' de ' + upgrade.maxLevel + '. Agora: ' + upgrade.describe(level + 1) +
       ' Fogos restantes: ' + formatNumber(state.fireworks, true) + '.');
     renderAll();
+    TF.fx.bought(true);
     saveState();
   }
 
@@ -1110,6 +1114,7 @@
 
   function renderSnowstorm() {
     const hidden = !snowstormActive;
+    TF.fx.snow(snowstormActive);
     if (els.snowstormStatus.hidden !== hidden) els.snowstormStatus.hidden = hidden;
     els.snowstormStatus.classList.toggle('is-active', !hidden);
     if (!hidden) setText(els.snowstormStatus, 'snowstorm', 'Nevasca ativa: produção em dobro, faltam ' + Math.max(0, Math.ceil(snowstormRemaining)) + ' segundos');
@@ -1149,6 +1154,8 @@
 
   function renderCombo() {
     const hidden = !comboActive;
+    els.wrapButton.classList.toggle('is-combo', comboActive);
+    els.comboStatus.style.setProperty('--left', comboRemaining / COMBO_DURATION);
     if (els.comboStatus.hidden !== hidden) els.comboStatus.hidden = hidden;
     if (!hidden) setText(els.comboStatus, 'combo', 'Ritmo da Oficina ativo: produção e cliques em 150%, faltam ' + Math.max(0, Math.ceil(comboRemaining)) + ' segundos');
   }
@@ -1391,6 +1398,7 @@
     scheduleSleigh();
     addGifts(reward);
     audio.playSleighClaim();
+    TF.fx.bump();
     sleighBonus = makeBonus(reward, 0);
     renderAdButtons();
     announce('Trenó de Passagem resgatado! Você ganhou ' + giftsText(reward, true) + '.');
@@ -1556,6 +1564,7 @@
     els.chestRewardText.textContent = rewardText(reward);
     els.chestRewardText.classList.toggle('is-rare', reward.rare);
     els.chestRewardText.hidden = false;
+    TF.fx.reveal();
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = state.pendingChests <= 1;
     els.chestCloseButton.hidden = false;
@@ -1594,6 +1603,7 @@
     els.chestRewardText.textContent = summary;
     els.chestRewardText.classList.toggle('is-rare', hasRare);
     els.chestRewardText.hidden = false;
+    TF.fx.reveal();
     els.chestOpenButton.hidden = true;
     els.chestOpenAllButton.hidden = true;
     els.chestCloseButton.hidden = false;
@@ -1757,7 +1767,9 @@
     state.totalClicks += 1;
     registerComboClick();
     addGifts(getClickPower());
-    audio.playWrap();
+    audio.playWrap(comboActive || snowstormActive);
+    TF.fx.wrap(els.wrapButton, '+' + formatNumber(getClickPower()));
+    TF.fx.bump();
     els.wrapButton.classList.remove('is-wrapping');
     void els.wrapButton.offsetWidth;
     els.wrapButton.classList.add('is-wrapping');
@@ -1857,12 +1869,13 @@
     state.gifts -= plan.cost;
     state.owned[id] += plan.count;
     checkAchievements(false);
-    audio.playBuy();
+    audio.playBuy(false);
     const effect = upgrade.type === 'click'
       ? 'Agora cada clique rende ' + quantityText(getClickPower(), 'presente', 'presentes', true, 1) + '.'
       : 'Produção agora: ' + quantityText(getRate(), 'presente', 'presentes', true, 1) + ' por segundo.';
     announce(boughtText(plan.count, upgrade.name) + '. Nível ' + state.owned[id] + '. ' + effect);
     renderAll();
+    TF.fx.bought(false);
     saveState();
   }
 
@@ -1876,10 +1889,11 @@
     }
     state.gifts -= plan.cost;
     state.toyOwned[id] += plan.count;
-    audio.playBuy();
+    audio.playBuy(false);
     announce(boughtText(plan.count, upgrade.name) + '. Nível ' + state.toyOwned[id] + '. Produção de brinquedos agora: ' +
       quantityText(getToyRate(), 'brinquedo', 'brinquedos', true, 1) + ' por segundo.');
     renderAll();
+    TF.fx.bought(false);
     saveState();
   }
 
@@ -1956,6 +1970,7 @@
     checkAchievements(false);
     startNewSeason();
     audio.playPrestige();
+    TF.fx.christmas();
     renderAll();
     saveState();
     announce('Noite de Natal celebrada. Você ganhou ' + starsLabel(gain, true) + ' e agora tem ' + formatNumber(state.stars, true) +
@@ -1990,6 +2005,7 @@
     resetViewCaches();
     checkProgress(true);
     audio.playPrestige();
+    TF.fx.newYear();
     renderAll();
     saveState();
     announce('Véspera de Ano Novo celebrada. Você ganhou ' + fireworksText(info.gain, true) + ' e agora tem ' +
@@ -2234,12 +2250,42 @@
   }
 
   function renderVolume() {
-    els.volumeLabel.textContent = 'Volume: ' + state.volume + '%';
+    els.volumeLabel.textContent = 'Volume dos efeitos: ' + state.volume + '%';
+  }
+
+  function renderMusic() {
+    els.musicButton.textContent = state.musicOn ? 'Música: ligada' : 'Música: desligada';
+  }
+
+  function toggleMusic() {
+    state.musicOn = !state.musicOn;
+    TF.music.setEnabled(state.musicOn);
+    renderMusic();
+    announce(state.musicOn ? (state.muted ? 'Música ligada, mas o jogo está no mudo.' : 'Música ligada.') : 'Música desligada.');
+    saveState();
+  }
+
+  function renderMusicVolume() {
+    els.musicVolumeLabel.textContent = 'Volume da música: ' + state.musicVolume + '%';
+  }
+
+  function changeMusicVolume(delta) {
+    const next = Math.min(100, Math.max(0, state.musicVolume + delta));
+    if (next === state.musicVolume) {
+      announce(delta > 0 ? 'Volume máximo da música.' : 'Volume mínimo da música.');
+      return;
+    }
+    state.musicVolume = next;
+    TF.music.setLevel(next);
+    renderMusicVolume();
+    announce('Volume da música: ' + next + ' por cento.');
+    saveState();
   }
 
   function toggleMute() {
     state.muted = !state.muted;
     audio.setMuted(state.muted);
+    TF.music.setMuted(state.muted);
     renderMute();
     announce(state.muted ? 'Som desativado.' : 'Som ativado.');
     saveState();
@@ -2248,13 +2294,13 @@
   function changeVolume(delta) {
     const next = Math.min(100, Math.max(0, state.volume + delta));
     if (next === state.volume) {
-      announce(delta > 0 ? 'Volume máximo.' : 'Volume mínimo.');
+      announce(delta > 0 ? 'Volume máximo dos efeitos.' : 'Volume mínimo dos efeitos.');
       return;
     }
     state.volume = next;
     audio.setVolume(state.volume / 100);
     renderVolume();
-    announce('Volume: ' + state.volume + ' por cento.');
+    announce('Volume dos efeitos: ' + state.volume + ' por cento.');
     saveState();
   }
 
@@ -2272,7 +2318,7 @@
   }
 
   function resetProgress() {
-    const keep = { muted: state.muted, volume: state.volume, fontStep: state.fontStep, sleighAutoClaim: state.sleighAutoClaim, autoWrapEnabled: state.autoWrapEnabled, autoWrapRate: state.autoWrapRate, theme: state.theme, themeAuto: state.themeAuto, adBoostReadyAt: state.adBoostReadyAt };
+    const keep = { muted: state.muted, musicOn: state.musicOn, musicVolume: state.musicVolume, volume: state.volume, fontStep: state.fontStep, sleighAutoClaim: state.sleighAutoClaim, autoWrapEnabled: state.autoWrapEnabled, autoWrapRate: state.autoWrapRate, theme: state.theme, themeAuto: state.themeAuto, adBoostReadyAt: state.adBoostReadyAt };
     try {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(LEGACY_BACKUP_KEY);
@@ -2282,6 +2328,8 @@
     state = createDefaultState();
     toyUnlockAnnounced = {};
     state.muted = keep.muted;
+    state.musicOn = keep.musicOn;
+    state.musicVolume = keep.musicVolume;
     state.volume = keep.volume;
     state.fontStep = keep.fontStep;
     state.sleighAutoClaim = keep.sleighAutoClaim;
@@ -2455,7 +2503,8 @@
       autoWrapButton: byId('auto-wrap-button'), autoWrapState: byId('auto-wrap-state'),
       autoWrapRateButtons: Array.from(document.querySelectorAll('[data-auto-wrap-rate]')),
       themeButtons: Array.from(document.querySelectorAll('[data-theme-option]')),
-      muteButton: byId('mute-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
+      muteButton: byId('mute-button'), musicButton: byId('music-button'), musicVolumeLabel: byId('music-volume-label'),
+      musicVolumeDown: byId('music-volume-down-button'), musicVolumeUp: byId('music-volume-up-button'), volumeLabel: byId('volume-label'), volumeDown: byId('volume-down-button'),
       volumeUp: byId('volume-up-button'), statusButton: byId('status-button'),
       resetButton: byId('reset-button'), resetConfirm: byId('reset-confirm'),
       resetYes: byId('reset-confirm-button'), resetNo: byId('reset-cancel-button'),
@@ -2588,6 +2637,9 @@
     els.fontDown.addEventListener('click', function () { changeFont(-1); });
     els.fontUp.addEventListener('click', function () { changeFont(1); });
     els.muteButton.addEventListener('click', toggleMute);
+    els.musicButton.addEventListener('click', toggleMusic);
+    els.musicVolumeDown.addEventListener('click', function () { changeMusicVolume(-10); });
+    els.musicVolumeUp.addEventListener('click', function () { changeMusicVolume(10); });
     els.sleighAutoButton.addEventListener('click', toggleSleighAutoClaim);
     els.autoWrapButton.addEventListener('click', toggleAutoWrap);
     els.autoWrapRateButtons.forEach(function (button) {
@@ -2695,6 +2747,11 @@
     scheduleSleigh();
     audio.setMuted(state.muted);
     audio.setVolume(state.volume / 100);
+    TF.music.setMuted(state.muted);
+    TF.music.setLevel(state.musicVolume);
+    renderMusicVolume();
+    TF.music.setEnabled(state.musicOn);
+    renderMusic();
     buildUpgradeCards();
     buildToyUpgradeCards();
     buildStarCards();

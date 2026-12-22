@@ -49,7 +49,7 @@
     return noiseBuffer;
   }
 
-  function playWrap() {
+  function playWrap(isExcited) {
     const now = performance.now();
     if (now - lastWrapTime < 40 || !ensureContext()) return;
     lastWrapTime = now;
@@ -59,18 +59,22 @@
     const gain = audioContext.createGain();
     source.buffer = getNoiseBuffer();
     filter.type = 'bandpass';
-    filter.frequency.value = 3200;
+    const pitch = (0.94 + Math.random() * 0.12) * (isExcited ? 1.12 : 1);
+    filter.frequency.value = 3200 * pitch * (isExcited ? 1.15 : 1);
     filter.Q.value = 1.2;
     gain.gain.setValueAtTime(0.2, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
     source.connect(filter).connect(gain).connect(masterGain);
     source.start(start);
-    playTone(760, start, 0.06, { type: 'triangle', volume: 0.05 });
+    playTone(760 * pitch, start, 0.06, { type: 'triangle', volume: 0.05 });
   }
 
-  function playBuy() {
+  function playBuy(isPermanent) {
     if (!ensureContext()) return;
     const start = audioContext.currentTime;
+    (isPermanent ? [523.25, 2093, 3136] : [2093]).forEach(function (frequency, index) {
+      playTone(frequency, start + 0.16 + index * 0.05, isPermanent ? 1.1 : 0.45, { volume: 0.03, attack: 0.02 });
+    });
     [1046.5, 1318.5, 1568].forEach(function (frequency, index) {
       const time = start + index * 0.08;
       const length = index === 2 ? 0.6 : 0.3;
@@ -190,10 +194,24 @@
       playTone(frequency, start + 0.18 + index * 0.08, 0.24, {
         type: 'triangle', volume: isRare ? 0.08 : 0.06, attack: 0.02
       });
+    if (isRare) {
+      [1318.5, 1661.22, 2093].forEach(function (frequency, index) {
+        playTone(frequency, start + 0.42 + index * 0.09, 1.3, { volume: 0.035, attack: 0.04 });
+      });
+    }
+    });
+  }
+
+  function playAchievement() {
+    if (!ensureContext()) return;
+    const start = audioContext.currentTime;
+    [783.99, 1046.5, 1318.5, 1568, 2093].forEach(function (frequency, index) {
+      playTone(frequency, start + index * 0.07, index === 4 ? 0.8 : 0.22, { type: 'triangle', volume: 0.065, attack: 0.015 });
     });
   }
 
   TF.audio = {
+    playAchievement: playAchievement,
     setMuted: function (value) { isMuted = Boolean(value); },
     setVolume: function (value) {
       volume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));

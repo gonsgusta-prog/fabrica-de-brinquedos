@@ -25,6 +25,7 @@
   <title>Fábrica de Brinquedos — Jogo incremental natalino</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="juice.css">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -261,10 +262,16 @@
       <div class="card">
         <h3 class="card-title">Som</h3>
         <button type="button" id="mute-button" class="ctrl-button">Mudo: não</button>
+        <button type="button" id="music-button" class="ctrl-button">Música: ligada</button>
         <div class="font-controls">
-          <button type="button" id="volume-down-button" class="ctrl-button">Volume -</button>
-          <span id="volume-label" class="font-scale-label">Volume: 100%</span>
-          <button type="button" id="volume-up-button" class="ctrl-button">Volume +</button>
+          <button type="button" id="music-volume-down-button" class="ctrl-button" aria-label="Diminuir volume da música">Música -</button>
+          <span id="music-volume-label" class="font-scale-label">Volume da música: 30%</span>
+          <button type="button" id="music-volume-up-button" class="ctrl-button" aria-label="Aumentar volume da música">Música +</button>
+        </div>
+        <div class="font-controls">
+          <button type="button" id="volume-down-button" class="ctrl-button" aria-label="Diminuir volume dos efeitos">Efeitos -</button>
+          <span id="volume-label" class="font-scale-label">Volume dos efeitos: 100%</span>
+          <button type="button" id="volume-up-button" class="ctrl-button" aria-label="Aumentar volume dos efeitos">Efeitos +</button>
         </div>
       </div>
 
@@ -346,7 +353,7 @@
 
       <div class="card">
         <h3 class="card-title">Acessibilidade</h3>
-        <p>O jogo foi pensado para baixa visão e leitores de tela, com alto contraste, texto ajustável de 100% a 200%, controle de volume e mudo, além de anúncios por região ao vivo.</p>
+        <p>O jogo foi pensado para baixa visão e leitores de tela, com alto contraste, texto ajustável de 100% a 200%, controle de volume, mudo e música que pode ser desligada, além de anúncios por região ao vivo.</p>
       </div>
 
       <div class="card">
@@ -354,6 +361,7 @@
         <p>Criado e desenvolvido por Gustavo Gonsalves Branco.</p>
         <p>Projeto: Fábrica de Brinquedos.</p>
         <p>Áudio sintetizado via Web Audio API, sem arquivos externos.</p>
+        <p>Música: arranjos de melodias em domínio público ("Noite Feliz", "O Tannenbaum" e "We Wish You a Merry Christmas") e temas originais.</p>
       </div>
     </section>
   </main>
@@ -446,11 +454,13 @@
   </dialog>
 
   <script src="js/audio.js"></script>
+  <script src="js/music.js"></script>
   <script src="js/upgrades.js"></script>
   <script src="js/prestige.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/tabs.js"></script>
   <script src="js/ads.js"></script>
+  <script src="js/juice.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

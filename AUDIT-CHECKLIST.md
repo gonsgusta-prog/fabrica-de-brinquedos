@@ -85,3 +85,11 @@ Use um save de teste separado ou faça backup do save antes de iniciar.
 - [ ] Fechar o anúncio antes do fim não dá prêmio.
 - [ ] Assistir até o fim dá o prêmio uma única vez.
 - [ ] Na versão web, nenhum botão de anúncio aparece.
+
+## Efeitos visuais e sonoros
+
+- [ ] Clicar, segurar e usar o embrulho automático sem lag.
+- [ ] Nevasca, combo e Trenó nos 3 temas.
+- [ ] Comprar nas 4 lojas e abrir presente comum e raro.
+- [ ] Movimento reduzido: sem partículas nem animações.
+- [ ] Leitor de tela: foco não muda e não há anúncios novos.

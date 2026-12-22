@@ -209,3 +209,7 @@ Só uma aba grava o progresso. Ao abrir o jogo em outra aba ou janela, a anterio
 ## Anúncios recompensados (só no aplicativo)
 
 Com a ponte `AndroidAPI` do HTML to APK Builder, o jogador pode, se quiser, assistir a um anúncio para dobrar a produção offline, receber de novo o prêmio do Trenó dobrar a recompensa do presente-surpresa de marco, dobrar a recompensa diária ou ganhar o Impulso de 5 vezes (produção e cliques por 60 segundos; o botão aparece na aba Jogo e volta 30 minutos depois de usado). Os botões ficam escondidos ou desativados enquanto o anúncio não estiver carregado. O prêmio só é dado no evento `rewardEarned`. Na versão web os botões não aparecem. No conversor, deixe Banner e Intersticial desligados e ligue Recompensado.
+
+## Feedback visual e sonoro
+
+`js/juice.js` e `juice.css` cuidam de números flutuantes, confetes, neve, combo, Trenó, prestígios e pulsos. Com "Movimento reduzido" no sistema, as animações são desativadas. Os sons continuam sintetizados e respeitam mudo e volume.
